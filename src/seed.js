@@ -162,11 +162,11 @@ function seedDatabase() {
     .forEach(([k, v]) => run('INSERT INTO settings (key,value) VALUES (?,?)', k, v));
 
   run('INSERT INTO users (id,name,email,password_hash,role,job_title,phone,photo,agent_id,customer_id) VALUES (?,?,?,?,?,?,?,?,?,?)',
-    1, 'منى عبد الرحمن', 'admin@daamcloud.app', hashPassword('Admin1234!'), 'admin', 'مديرة الدعم', '0100 441 2277', 'tm-1.jpg', 1, null);
+    1, 'منى عبد الرحمن', 'admin@daamcloud.app', hashPassword('admin1234'), 'admin', 'مديرة الدعم', '0100 441 2277', 'tm-1.jpg', 1, null);
   run('INSERT INTO users (id,name,email,password_hash,role,job_title,phone,photo,agent_id,customer_id) VALUES (?,?,?,?,?,?,?,?,?,?)',
-    2, 'كريم مصطفى', 'agent@daamcloud.app', hashPassword('Agent1234!'), 'agent', 'موظف دعم', '0100 552 3388', 'tm-2.jpg', 2, null);
+    2, 'كريم مصطفى', 'agent@daamcloud.app', hashPassword('agent1234'), 'agent', 'موظف دعم', '0100 552 3388', 'tm-2.jpg', 2, null);
   run('INSERT INTO users (id,name,email,password_hash,role,job_title,phone,photo,agent_id,customer_id) VALUES (?,?,?,?,?,?,?,?,?,?)',
-    3, 'هدى الشريف', 'client@daamcloud.app', hashPassword('Client1234!'), 'client', 'عميلة', '0100 111 2233', 'cu-1.jpg', null, 1);
+    3, 'هدى الشريف', 'client@daamcloud.app', hashPassword('client1234'), 'client', 'عميلة', '0100 111 2233', 'cu-1.jpg', null, 1);
 
   console.log('seeded', one('SELECT count(*) AS n FROM tickets').n, 'tickets');
 }

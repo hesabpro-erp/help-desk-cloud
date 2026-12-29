@@ -15,9 +15,9 @@ node server.js        # http://localhost:3000
 
 | الدور | البريد | كلمة المرور |
 | --- | --- | --- |
-| مديرة الدعم (إدارة) | admin@daamcloud.app | Admin1234! |
-| موظف دعم (تطبيق الموبايل) | agent@daamcloud.app | Agent1234! |
-| عميلة (بوابة العميل) | client@daamcloud.app | Client1234! |
+| مديرة الدعم (إدارة) | admin@daamcloud.app | admin1234 |
+| موظف دعم (تطبيق الموبايل) | agent@daamcloud.app | agent1234 |
+| عميلة (بوابة العميل) | client@daamcloud.app | client1234 |
 
 الدخول السريع: `/login/demo/admin`، `/login/demo/agent`، `/login/demo/client`.
 

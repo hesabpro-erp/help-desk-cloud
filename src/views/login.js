@@ -26,9 +26,9 @@ export function loginPage({ kpis, error = '', next = '' }) {
       </form>
       <div class="demo-accounts">
         <h4>حسابات تجريبية للدخول السريع</h4>
-        <form method="post" action="/login"><input type="hidden" name="email" value="admin@daamcloud.app" /><input type="hidden" name="password" value="Admin1234!" /><button class="demo-btn" type="submit"><b>مديرة الدعم</b><small>admin@daamcloud.app</small></button></form>
-        <form method="post" action="/login"><input type="hidden" name="email" value="agent@daamcloud.app" /><input type="hidden" name="password" value="Agent1234!" /><button class="demo-btn" type="submit"><b>موظف دعم</b><small>agent@daamcloud.app</small></button></form>
-        <form method="post" action="/login"><input type="hidden" name="email" value="client@daamcloud.app" /><input type="hidden" name="password" value="Client1234!" /><button class="demo-btn" type="submit"><b>عميلة</b><small>client@daamcloud.app</small></button></form>
+        <form method="post" action="/login"><input type="hidden" name="email" value="admin@daamcloud.app" /><input type="hidden" name="password" value="admin1234" /><button class="demo-btn" type="submit"><b>مديرة الدعم</b><small>admin@daamcloud.app</small></button></form>
+        <form method="post" action="/login"><input type="hidden" name="email" value="agent@daamcloud.app" /><input type="hidden" name="password" value="agent1234" /><button class="demo-btn" type="submit"><b>موظف دعم</b><small>agent@daamcloud.app</small></button></form>
+        <form method="post" action="/login"><input type="hidden" name="email" value="client@daamcloud.app" /><input type="hidden" name="password" value="client1234" /><button class="demo-btn" type="submit"><b>عميلة</b><small>client@daamcloud.app</small></button></form>
       </div>
     </div>
   </main>
