@@ -1,0 +1,16 @@
+{
+  "name": "help-desk-cloud",
+  "version": "1.0.0",
+  "private": true,
+  "description": "دعم كلاود - Arabic (RTL) help desk platform: landing page, admin dashboard (10 screens), agent app and customer portal. Node.js + SQLite, zero dependencies.",
+  "type": "module",
+  "engines": { "node": ">=22.5" },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "seed": "node src/seed.js",
+    "reset": "rm -rf data && node src/seed.js"
+  },
+  "keywords": ["helpdesk", "tickets", "sla", "arabic", "rtl", "sqlite", "dashboard"],
+  "license": "MIT"
+}
