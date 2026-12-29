@@ -35,7 +35,7 @@ export function agentApp({ t, lang, mine, stats, macros, flash, path = '/m/agent
   ${mine.length ? mine.map((x) => `<div class="m-row">
     <span class="cell-icon">${icon(x.channel === 'بريد' ? 'mail' : x.channel === 'دردشة' ? 'chat' : 'inbox', 18)}</span>
     <div class="grow"><div class="cell-strong">${esc(dv(lang, x.subject))}</div>
-      <div class="muted small">${esc(x.ref)} · ${esc(dv(lang, x.customer))}</div></div>
+      <div class="muted small"><bdi>${esc(x.ref)}</bdi> · ${esc(dv(lang, x.customer))}</div></div>
     ${statusChip(t, lang, x.priority)}
   </div>`).join('') : `<div class="m-row"><div class="grow muted">${esc(t('m.no_ticket'))}</div></div>`}
 
@@ -71,7 +71,7 @@ export function clientApp({ t, lang, mine, stats, articles, flash, path = '/m/cl
   <div class="m-list-title">${esc(t('m.my_tickets'))}</div>
   ${mine.map((x) => `<div class="m-row">
     <div class="grow"><div class="cell-strong">${esc(dv(lang, x.subject))}</div>
-      <div class="muted small">${esc(x.ref)} · ${esc(dayMonth(lang, x.created_at))}</div></div>
+      <div class="muted small"><bdi>${esc(x.ref)}</bdi> · ${esc(dayMonth(lang, x.created_at))}</div></div>
     ${statusChip(t, lang, x.status)}
   </div>`).join('')}
 

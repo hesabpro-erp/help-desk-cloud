@@ -11,6 +11,7 @@ import { landingPage } from './src/views/landing.js';
 import { loginPage } from './src/views/login.js';
 import * as admin from './src/views/admin.js';
 import { agentApp, clientApp, accountPage } from './src/views/mobile.js';
+import { noticePage, confirmPage, doc, esc } from './src/views/layout.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -43,6 +44,33 @@ function readBody(req) {
 }
 const redirect = (res, location, headers = {}) => { res.writeHead(302, { Location: location, ...headers }); res.end(); };
 const sendHtml = (res, html, status = 200) => { res.writeHead(status, { 'Content-Type': 'text/html; charset=utf-8' }); res.end(html); };
+
+// Nothing from the exception reaches the page: it is logged here, and the
+// operator gets a titled page with one sentence.
+function failure(res, t, lang, user, err) {
+  console.error(err);
+  const msg = String((err && err.message) || '');
+  const linked = /FOREIGN KEY/i.test(msg);
+  const duplicate = /UNIQUE/i.test(msg);
+  const notAllowed = /CHECK/i.test(msg);
+  const lead = linked ? t('del.failed_lead') : duplicate ? t('del.dup_lead') : notAllowed ? t('del.check_lead') : t('del.generic_lead');
+  const status = linked || duplicate || notAllowed ? 409 : 500;
+  const heading = t('del.failed_title');
+  const body = user
+    ? noticePage({ t, lang, user, title: heading, heading, message: lead, backHref: '/app' })
+    : doc({ lang, t, title: `${heading} · ${t('brand.name')}`, body: `<main class="section"><h1>${esc(heading)}</h1><p>${esc(lead)}</p><p><a class="btn" href="/">${esc(t('nf.home'))}</a></p></main>` });
+  sendHtml(res, body, status);
+}
+
+function notFoundPage({ t, lang, user, backHref = '/app', backLabel, heading = t('del.notfound_title'), message = t('del.notfound_lead') }) {
+  return user
+    ? noticePage({ t, lang, user, title: heading, heading, message, backHref, backLabel })
+    : doc({ lang, t, title: `${heading} · ${t('brand.name')}`, body: `<main class="section"><h1>${esc(heading)}</h1><p>${esc(message)}</p><p><a class="btn" href="/">${esc(t('nf.home'))}</a></p></main>` });
+}
+
+function blockedPage({ t, lang, user, message, backHref = '/app', backLabel }) {
+  return noticePage({ t, lang, user, title: t('del.blocked_title'), heading: t('del.blocked_title'), message, backHref, backLabel });
+}
 
 function serveStatic(req, res, pathname) {
   const file = path.join(PUBLIC_DIR, pathname.replace(/^\/+/, ''));
@@ -167,9 +195,20 @@ const server = http.createServer(async (req, res) => {
         return redirect(res, `/app/ticket?id=${id}&msg=inbox.created_msg`);
       }
       const del = pathname.match(/^\/app\/tickets\/(\d+)\/delete$/);
-      if (del && req.method === 'POST') {
-        q.deleteTicket(Number(del[1]));
-        return redirect(res, '/app/inbox?msg=inbox.deleted_msg');
+      if (del) {
+        const id = Number(del[1]);
+        const ticket = q.ticketById(id);
+        const back = { backHref: '/app/inbox', backLabel: t('inbox.title') };
+        if (!ticket) return sendHtml(res, notFoundPage({ t, lang, user, ...back }), 404);
+        if (req.method === 'POST') {
+          q.deleteTicket(id);
+          return redirect(res, '/app/inbox?msg=inbox.deleted_msg');
+        }
+        // The messages and the survey row are the ticket's own children, so
+        // they go with it; nothing else points at a ticket.
+        const n = one('SELECT count(*) AS n FROM messages WHERE ticket_id = ?', id).n;
+        const note = n === 1 ? t('del.ticket_children_1') : t('del.ticket_children').replace('{n}', String(n));
+        return sendHtml(res, confirmPage({ t, lang, user, title: t('del.title'), heading: t('del.title'), message: `${t('ticket.delete_q')} — \u2066${ticket.ref}\u2069`, note, action: `/app/tickets/${id}/delete`, ...back }));
       }
       if (pathname === '/app/ticket') {
         const ticket = q.ticketById(Number(url.searchParams.get('id') || 0));
@@ -222,16 +261,20 @@ const server = http.createServer(async (req, res) => {
         return redirect(res, '/app/admin?msg=admin.added');
       }
       const delUser = pathname.match(/^\/app\/admin\/users\/(\d+)\/delete$/);
-      if (delUser && req.method === 'POST') {
+      if (delUser) {
         const id = Number(delUser[1]);
         const target = one('SELECT * FROM users WHERE id = ?', id);
-        if (!target) return redirect(res, '/app/admin?err=admin.err_fields');
-        if (id === user.id) return redirect(res, '/app/admin?err=admin.err_self');
-        if (target.role === 'admin' && q.countAdmins() <= 1) return redirect(res, '/app/admin?err=admin.err_last_admin');
-        q.deleteUser(id);
-        return redirect(res, '/app/admin?msg=admin.deleted');
+        const back = { backHref: '/app/admin', backLabel: t('admin.title') };
+        if (!target) return sendHtml(res, notFoundPage({ t, lang, user, ...back }), 404);
+        if (id === user.id) return sendHtml(res, blockedPage({ t, lang, user, message: t('admin.err_self'), ...back }), 409);
+        if (target.role === 'admin' && q.countAdmins() <= 1) return sendHtml(res, blockedPage({ t, lang, user, message: t('admin.err_last_admin'), ...back }), 409);
+        if (req.method === 'POST') {
+          q.deleteUser(id);
+          return redirect(res, '/app/admin?msg=admin.deleted');
+        }
+        return sendHtml(res, confirmPage({ t, lang, user, title: t('del.title'), heading: t('del.title'), message: `${t('admin.delete_q')} — \u2066${target.email}\u2069`, action: `/app/admin/users/${id}/delete`, ...back }));
       }
-      sendHtml(res, '<p>404</p>', 404);
+      sendHtml(res, user ? notFoundPage({ t, lang, user, heading: t('nf.title'), message: t('nf.lead'), backHref: '/app', backLabel: t('del.back') }) : doc({ lang, t, title: `${t('nf.title')} · ${t('brand.name')}`, body: `<main class="section"><h1>${esc(t('nf.title'))}</h1><p>${esc(t('nf.lead'))}</p><p><a class="btn" href="/app">${esc(t('del.back'))}</a></p></main>` }), 404);
       return;
     }
 
@@ -277,10 +320,9 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
-    sendHtml(res, '<p>404</p>', 404);
+    sendHtml(res, user ? notFoundPage({ t, lang, user, heading: t('nf.title'), message: t('nf.lead'), backHref: '/app', backLabel: t('del.back') }) : doc({ lang, t, title: `${t('nf.title')} · ${t('brand.name')}`, body: `<main class="section"><h1>${esc(t('nf.title'))}</h1><p>${esc(t('nf.lead'))}</p><p><a class="btn" href="/app">${esc(t('del.back'))}</a></p></main>` }), 404);
   } catch (e) {
-    console.error(e);
-    sendHtml(res, '<p>500</p>', 500);
+    failure(res, t, lang, user, e);
   }
 });
 

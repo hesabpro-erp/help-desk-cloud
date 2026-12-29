@@ -251,3 +251,27 @@ export function statusChip(t, lang, value) {
   const cls = GREEN.includes(value) ? 'ok' : AMBER.includes(value) ? 'warn' : RED.includes(value) ? 'bad' : 'neutral';
   return `<span class="chip chip-${cls}">${esc(dv(lang, value))}</span>`;
 }
+
+// Server-rendered confirm and notice pages: the words go through the
+// dictionary and the page can be captured and reviewed. No JS dialog.
+export function noticePage({ t, lang, user, title, heading, message, backHref = '/app', backLabel }) {
+  const content = `<div class="notice-wrap"><section class="notice-card">
+    <h1>${esc(heading)}</h1>
+    <p>${esc(message)}</p>
+    <p><a class="btn btn-quiet" href="${esc(backHref)}">${esc(backLabel || t('del.back'))}</a></p>
+  </section></div>`;
+  return adminShell({ t, lang, user, title, active: '', content, path: backHref });
+}
+
+export function confirmPage({ t, lang, user, title, heading, message, note = '', action, backHref = '/app', backLabel }) {
+  const content = `<div class="notice-wrap"><section class="notice-card">
+    <h1>${esc(heading)}</h1>
+    <p>${esc(message)}</p>
+    <p class="notice-lead">${esc(t('del.lead'))}${note ? ' ' + esc(note) : ''}</p>
+    <form method="post" action="${esc(action)}" class="notice-actions">
+      <button class="btn btn-danger-solid" type="submit">${esc(t('del.yes'))}</button>
+      <a class="btn btn-quiet" href="${esc(backHref)}">${esc(backLabel || t('del.back'))}</a>
+    </form>
+  </section></div>`;
+  return adminShell({ t, lang, user, title, active: '', content, path: backHref });
+}

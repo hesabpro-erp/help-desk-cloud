@@ -32,6 +32,23 @@ export const WEEKDAYS_SHORT = {
 };
 
 const AR = {
+  'del.title': 'تأكيد الحذف',
+  'del.lead': 'الحذف نهائي ومش ممكن نرجّعه.',
+  'del.yes': 'أيوه، احذف',
+  'del.back': 'رجوع',
+  'del.notfound_title': 'السجل مش موجود',
+  'del.notfound_lead': 'يمكن حد حذفه قبل كده، أو الرابط قديم.',
+  'del.blocked_title': 'مش ممكن نحذف السجل ده',
+  'del.ticket_children': 'هيتشال معاها {n} رسائل على التذكرة.',
+  'del.ticket_children_1': 'هتتشال معاها رسالة واحدة على التذكرة.',
+  'del.failed_title': 'مش ممكن نكمل العملية',
+  'del.failed_lead': 'فيه سجل مرتبط بالسجل ده، أو أصل مذكور فيها مش موجود.',
+  'del.dup_lead': 'فيه سجل تاني بنفس القيمة دي، جرّب قيمة مختلفة.',
+  'del.check_lead': 'القيمة دي مش مسموحة في الحقل ده.',
+  'del.generic_lead': 'حصل خطأ غير متوقع، والتفاصيل اتسجلت عندنا.',
+  'nf.title': 'الصفحة غير موجودة',
+  'nf.lead': 'الرابط ده مش موجود.',
+  'nf.home': 'الرئيسية',
   'brand.name': 'Help Desk Cloud',
   'brand.tagline': 'منصة الدعم الفني',
 
@@ -373,6 +390,23 @@ const AR = {
 };
 
 const EN = {
+  'del.title': 'Confirm delete',
+  'del.lead': 'Deleting is permanent and cannot be undone.',
+  'del.yes': 'Yes, delete',
+  'del.back': 'Back',
+  'del.notfound_title': 'Record not found',
+  'del.notfound_lead': 'It may already have been deleted, or the link is out of date.',
+  'del.blocked_title': 'This record cannot be deleted',
+  'del.ticket_children': 'Its {n} messages are removed with it.',
+  'del.ticket_children_1': 'Its single message is removed with it.',
+  'del.failed_title': 'That did not go through',
+  'del.failed_lead': 'A record is still linked to this one, or a record it names does not exist.',
+  'del.dup_lead': 'Another record already uses that value. Try a different one.',
+  'del.check_lead': 'That value is not allowed in this field.',
+  'del.generic_lead': 'Something unexpected happened. The details are in our log.',
+  'nf.title': 'Page not found',
+  'nf.lead': 'That link does not exist.',
+  'nf.home': 'Home',
   'brand.name': 'Help Desk Cloud',
   'brand.tagline': 'Support platform',
 

@@ -70,7 +70,7 @@ export function dashboardPage({ t, lang, user, kpis, series, cats, priorities, r
         <th>${esc(t('inbox.status'))}</th><th>${esc(t('inbox.created'))}</th><th class="ta-end">${esc(t('common.actions'))}</th>
       </tr></thead>
       <tbody>${recent.map((x) => `<tr>
-        ${td(t('inbox.subject'), `<span class="cell-strong">${esc(dv(lang, x.subject))}</span><div class="muted small">${esc(x.ref)}</div>`)}
+        ${td(t('inbox.subject'), `<span class="cell-strong">${esc(dv(lang, x.subject))}</span><div class="muted small"><bdi>${esc(x.ref)}</bdi></div>`)}
         ${td(t('inbox.customer'), esc(dv(lang, x.customer)))}
         ${td(t('inbox.priority'), statusChip(t, lang, x.priority))}
         ${td(t('inbox.status'), statusChip(t, lang, x.status))}
@@ -118,12 +118,12 @@ export function inboxPage({ t, lang, user, rows, opts, filters, customers, agent
         <th>${esc(t('inbox.priority'))}</th><th>${esc(t('inbox.status'))}</th><th class="ta-end">${esc(t('common.actions'))}</th>
       </tr></thead>
       <tbody>${rows.map((x) => `<tr>
-        ${td(t('inbox.subject'), `<a class="cell-strong" href="/app/ticket?id=${x.id}">${esc(dv(lang, x.subject))}</a><div class="muted small">${esc(x.ref)} · ${esc(t(`enum.${x.channel}`))} · ${esc(dayMonth(lang, x.created_at))}</div>`)}
+        ${td(t('inbox.subject'), `<a class="cell-strong" href="/app/ticket?id=${x.id}">${esc(dv(lang, x.subject))}</a><div class="muted small"><bdi>${esc(x.ref)}</bdi> · ${esc(t(`enum.${x.channel}`))} · ${esc(dayMonth(lang, x.created_at))}</div>`)}
         ${td(t('inbox.customer'), esc(dv(lang, x.customer)))}
         ${td(t('inbox.agent'), esc(dv(lang, x.agent_name) || t('inbox.unassigned')))}
         ${td(t('inbox.priority'), statusChip(t, lang, x.priority))}
         ${td(t('inbox.status'), statusChip(t, lang, x.status))}
-        ${td(t('common.actions'), `<div class="row-actions"><a class="btn btn-sm btn-quiet" href="/app/ticket?id=${x.id}">${esc(t('common.open'))}</a>${confirmForm(`/app/tickets/${x.id}/delete`, t, `${t('inbox.delete_q')} — ${x.ref}`)}</div>`, 'ta-end')}
+        ${td(t('common.actions'), `<div class="row-actions"><a class="btn btn-sm btn-quiet" href="/app/ticket?id=${x.id}">${esc(t('common.open'))}</a><a class="btn btn-sm btn-quiet" href="/app/tickets/${x.id}/delete">${esc(t('common.delete'))}</a></div>`, 'ta-end')}
       </tr>`).join('')}</tbody>
     </table></div>` : `<div class="empty-state">${icon('inbox', 26)}<p>${esc(t('inbox.empty'))}</p></div>`}
   </div>`;
@@ -137,7 +137,7 @@ export function ticketPage({ t, lang, user, ticket, flash, error, path }) {
       <div>
         <h2>${esc(dv(lang, ticket.subject))}</h2>
         <div class="ticket-meta">
-          <span>${esc(ticket.ref)}</span>
+          <span><bdi>${esc(ticket.ref)}</bdi></span>
           <span>${esc(t('inbox.customer'))}: <b>${esc(dv(lang, ticket.customer))}</b></span>
           <span>${esc(t('inbox.agent'))}: <b>${esc(dv(lang, ticket.agent_name) || t('inbox.unassigned'))}</b></span>
           <span>${esc(t('inbox.channel'))}: <b>${esc(t(`enum.${ticket.channel}`))}</b></span>
@@ -147,7 +147,7 @@ export function ticketPage({ t, lang, user, ticket, flash, error, path }) {
       </div>
       <div class="row-actions">
         ${statusChip(t, lang, ticket.priority)}${statusChip(t, lang, ticket.status)}
-        ${confirmForm(`/app/tickets/${ticket.id}/delete`, t, `${t('ticket.delete_q')} — ${ticket.ref}`)}
+        <a class="btn btn-sm btn-quiet" href="/app/tickets/${ticket.id}/delete">${esc(t('common.delete'))}</a>
       </div>
     </div>
     <div class="thread">
@@ -277,7 +277,7 @@ export function knowledgePage({ t, lang, user, rows, stats, opts, filters, path 
         <th>${esc(t('kb.helpful'))}</th><th>${esc(t('kb.updated'))}</th><th>${esc(t('kb.status'))}</th>
       </tr></thead>
       <tbody>${rows.map((a) => `<tr>
-        ${td(t('kb.title'), `<span class="cell-strong">${esc(dv(lang, a.title))}</span><div class="muted small">${esc(a.ref)}</div>`)}
+        ${td(t('kb.title'), `<span class="cell-strong">${esc(dv(lang, a.title))}</span><div class="muted small"><bdi>${esc(a.ref)}</bdi></div>`)}
         ${td(t('macros.category'), esc(t(`enum.${a.category}`)))}
         ${td(t('kb.views'), num(lang, a.views))}
         ${td(t('kb.helpful'), num(lang, a.helpful), 'muted')}
@@ -350,7 +350,7 @@ export function csatPage({ t, lang, user, data, rows, path }) {
       <div class="table-wrap"><table class="data compact">
         <thead><tr><th>${esc(t('csat.ticket'))}</th><th>${esc(t('csat.score'))}</th><th>${esc(t('inbox.customer'))}</th></tr></thead>
         <tbody>${rows.map((r) => `<tr>
-          ${td(t('csat.ticket'), `<span class="cell-strong">${esc(r.ref)}</span><div class="muted small">${esc(dv(lang, r.subject))}</div>`)}
+          ${td(t('csat.ticket'), `<span class="cell-strong"><bdi>${esc(r.ref)}</bdi></span><div class="muted small">${esc(dv(lang, r.subject))}</div>`)}
           ${td(t('csat.score'), `${num(lang, r.score)} / 5`)}
           ${td(t('inbox.customer'), esc(dv(lang, r.customer)), 'muted')}
         </tr>`).join('')}</tbody>
@@ -452,7 +452,7 @@ export function adminPage({ t, lang, user, accounts, settings, flash, error, pat
         ${td(t('admin.tbl_email'), esc(a.email), 'muted')}
         ${td(t('admin.tbl_role'), `<span class="chip chip-neutral">${esc(t(`admin.role_${a.role}`))}</span>`)}
         ${td(t('admin.tbl_job'), esc(dv(lang, a.job_title)), 'muted')}
-        ${td(t('common.actions'), a.id === user.id ? '<span class="muted small">—</span>' : confirmForm(`/app/admin/users/${a.id}/delete`, t, `${t('admin.delete_q')} — ${a.email}`), 'ta-end')}
+        ${td(t('common.actions'), a.id === user.id ? '<span class="muted small">—</span>' : `<a class="btn btn-sm btn-quiet" href="/app/admin/users/${a.id}/delete">${esc(t('common.delete'))}</a>`, 'ta-end')}
       </tr>`).join('')}</tbody>
     </table></div>
   </div>`;
