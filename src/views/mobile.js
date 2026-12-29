@@ -1,83 +1,96 @@
-import { esc, icon, doc, BRAND } from './layout.js';
-import { num, pct, arShortDate } from '../format.js';
+import { doc, esc, icon, logo, langSwitch, statusChip } from './layout.js';
+import { num, num1, dayMonth } from '../format.js';
+import { dv } from '../i18n.js';
 
-const STCHIP = { 'مفتوح': 'amber', 'قيد الرد': 'navy', 'بانتظار العميل': 'grey', 'محلول': 'green', 'مغلق': 'grey' };
-const PRCHIP = { 'عاجل': 'red', 'مرتفع': 'amber', 'عادي': 'navy', 'منخفض': 'grey' };
-
-export function agentApp({ user, mine, stats, macros, flash, tab = 'queue' }) {
-  const body = `<div class="mobile-stage"><div class="device"><div class="device-screen">
-  <div class="m-head">
-    <div class="t">صندوق تذاكري</div>
-    <div class="s">${esc(user.name)} · ${esc(user.job_title)}</div>
-  </div>
-  <div class="m-body">
-    ${flash ? `<div class="m-note">${esc(flash)}</div>` : ''}
-    <div class="m-kpis">
-      <div class="m-kpi"><b>${num(stats.open)}</b><span>مفتوحة</span></div>
-      <div class="m-kpi"><b>${num(stats.today)}</b><span>اليوم</span></div>
-      <div class="m-kpi"><b>${stats.csat ? pct(stats.csat) : '—'}</b><span>رضا</span></div>
-    </div>
-    <div class="m-list-title">تذاكر تحتاج ردك (${num(mine.length)})</div>
-    ${mine.map((t) => `<div class="m-row">
-      <img src="/img/${esc(t.customer_photo)}" alt="${esc(t.customer)}" />
-      <div class="grow"><b>${esc(t.subject)}</b><span>${esc(t.customer)} · ${esc(t.ref)} · ${arShortDate(t.created_at)}</span></div>
-      <span class="chip ${PRCHIP[t.priority] || 'grey'}">${esc(t.priority)}</span>
-    </div>`).join('')}
-    <div class="m-list-title">ردود جاهزة</div>
-    ${macros.map((m) => `<div class="m-row plain"><div class="grow"><b>${esc(m.title)}</b><span>${esc(m.category)} · ${num(m.uses)} استخدام</span></div></div>`).join('')}
-    <form class="m-form" method="post" action="/m/agent/reply">
-      <label>رد سريع على أول تذكرة
-        <textarea name="body" placeholder="اكتب ردك..."></textarea>
-      </label>
-      <button class="m-btn" type="submit">إرسال الرد</button>
-      <button class="m-btn outline" type="submit" name="close" value="1">إرسال وإغلاق</button>
-    </form>
-  </div>
+function mShell({ t, lang, sub, body, role, path }) {
+  const home = role === 'agent' ? '/m/agent' : '/m/client';
+  const account = `${home}/account`;
+  const active = path === account ? 'account' : 'home';
+  return doc({
+    lang, t, title: `${sub} · Help Desk Cloud`, bodyClass: 'm',
+    body: `<div class="m-body">
+  <header class="m-head">
+    ${logo({ t, href: home, size: 30, tone: 'light' })}
+    <div class="m-head-actions">${langSwitch({ lang, path })}</div>
+  </header>
+  <div class="m-sub">${esc(sub)}</div>
+  <main class="m-stack">${body}</main>
   <nav class="m-tabs">
-    <a href="/m/agent" class="on">${icon('inbox', 15)}<br>الصندوق</a>
-    <a href="/app">${icon('chart', 15)}<br>اللوحة</a>
-    <a href="/logout">${icon('user', 15)}<br>خروج</a>
+    <a class="${active === 'home' ? 'active' : ''}" href="${home}">${icon('home', 19)}<span>${esc(t('m.home'))}</span></a>
+    <a class="${active === 'account' ? 'active' : ''}" href="${account}">${icon('user', 19)}<span>${esc(t('m.account'))}</span></a>
   </nav>
-</div></div></div>`;
-  return doc({ title: `تطبيق الموظف · ${BRAND}`, description: 'تطبيق موظف الدعم', body });
+</div>`,
+  });
 }
 
-export function clientApp({ user, mine, stats, articles, flash }) {
-  const body = `<div class="mobile-stage"><div class="device"><div class="device-screen">
-  <div class="m-head">
-    <div class="t">بوابة العميل</div>
-    <div class="s">${esc(user.name)} · ${esc(user.job_title)}</div>
+export function agentApp({ t, lang, mine, stats, macros, flash, path = '/m/agent' }) {
+  const body = `
+  <div class="m-kpi">
+    <div><b>${num(lang, stats.open)}</b><span>${esc(t('m.open'))}</span></div>
+    <div><b>${num(lang, stats.today)}</b><span>${esc(t('m.today'))}</span></div>
+    <div><b>${num(lang, stats.csat)}%</b><span>${esc(t('m.csat'))}</span></div>
   </div>
-  <div class="m-body">
-    ${flash ? `<div class="m-note">${esc(flash)}</div>` : ''}
-    <div class="m-kpis">
-      <div class="m-kpi"><b>${num(stats.open)}</b><span>مفتوحة</span></div>
-      <div class="m-kpi"><b>${num(stats.resolved)}</b><span>محلولة</span></div>
-      <div class="m-kpi"><b>${num(stats.articles)}</b><span>مقال</span></div>
-    </div>
-    <div class="m-list-title">تذاكري</div>
-    ${mine.map((t) => `<div class="m-row">
-      <img src="/img/${esc(t.agent_photo || 'cat-kb.jpg')}" alt="${esc(t.agent_name || 'فريق الدعم')}" />
-      <div class="grow"><b>${esc(t.subject)}</b><span>${esc(t.ref)} · ${esc(t.agent_name || 'بانتظار الإسناد')} · ${arShortDate(t.created_at)}</span></div>
-      <span class="chip ${STCHIP[t.status] || 'grey'}">${esc(t.status)}</span>
-    </div>`).join('')}
-    <div class="m-list-title">مقالات قد تساعدك</div>
-    ${articles.map((a) => `<div class="m-row plain"><div class="grow"><b>${esc(a.title)}</b><span>${esc(a.category)} · ${num(a.views)} قراءة</span></div></div>`).join('')}
-    <form class="m-form" method="post" action="/m/client/ticket">
-      <label>موضوع التذكرة الجديدة
-        <input name="subject" placeholder="اكتب مشكلتك باختصار" required />
-      </label>
-      <label>النوع
-        <select name="category"><option>مشكلة دخول</option><option>استفسار دفع</option><option>خطأ بالتطبيق</option><option>أخرى</option></select>
-      </label>
-      <button class="m-btn" type="submit">افتح تذكرة</button>
-    </form>
+  ${flash ? `<div class="alert alert-ok"><span>${esc(flash)}</span></div>` : ''}
+  <div class="m-list-title">${esc(t('m.my_queue'))}</div>
+  ${mine.length ? mine.map((x) => `<div class="m-row">
+    <span class="cell-icon">${icon(x.channel === 'بريد' ? 'mail' : x.channel === 'دردشة' ? 'chat' : 'inbox', 18)}</span>
+    <div class="grow"><div class="cell-strong">${esc(dv(lang, x.subject))}</div>
+      <div class="muted small">${esc(x.ref)} · ${esc(dv(lang, x.customer))}</div></div>
+    ${statusChip(t, lang, x.priority)}
+  </div>`).join('') : `<div class="m-row"><div class="grow muted">${esc(t('m.no_ticket'))}</div></div>`}
+
+  <div class="m-list-title">${esc(t('m.reply'))}</div>
+  <form method="post" action="/m/agent/reply" class="m-form">
+    <label class="field"><span>${esc(t('m.choose_ticket'))}</span>
+      <select name="ticket_id">${mine.map((x) => `<option value="${x.id}">${esc(x.ref)} — ${esc(dv(lang, x.subject)).slice(0, 40)}</option>`).join('')}</select>
+    </label>
+    <label class="field"><span>${esc(t('m.reply'))}</span><textarea name="body" placeholder="${esc(t('m.reply_ph'))}" required></textarea></label>
+    <button class="m-btn" type="submit">${esc(t('m.send'))}</button>
+  </form>
+
+  <div class="m-list-title">${esc(t('m.macros'))}</div>
+  ${macros.map((m) => `<div class="m-row"><span class="cell-icon">${icon('chat', 18)}</span><div class="grow"><div class="cell-strong">${esc(dv(lang, m.title))}</div><div class="muted small">${esc(dv(lang, m.body)).slice(0, 70)}…</div></div></div>`).join('')}`;
+  return mShell({ t, lang, sub: t('m.agent_title'), body, role: 'agent', path });
+}
+
+export function clientApp({ t, lang, mine, stats, articles, flash, path = '/m/client' }) {
+  const body = `
+  <div class="m-kpi">
+    <div><b>${num(lang, stats.open)}</b><span>${esc(t('m.open'))}</span></div>
+    <div><b>${num(lang, stats.resolved)}</b><span>${esc(t('m.resolved'))}</span></div>
+    <div><b>${num(lang, stats.articles)}</b><span>${esc(t('m.articles'))}</span></div>
   </div>
-  <nav class="m-tabs">
-    <a href="/m/client" class="on">${icon('ticket', 15)}<br>تذاكري</a>
-    <a href="/">${icon('book', 15)}<br>المعرفة</a>
-    <a href="/logout">${icon('user', 15)}<br>خروج</a>
-  </nav>
-</div></div></div>`;
-  return doc({ title: `بوابة العميل · ${BRAND}`, description: 'بوابة العميل', body });
+  ${flash ? `<div class="alert alert-ok"><span>${esc(flash)}</span></div>` : ''}
+  <div class="m-list-title">${esc(t('m.new_ticket'))}</div>
+  <form method="post" action="/m/client/ticket" class="m-form">
+    <label class="field"><span>${esc(t('m.subject'))}</span><input name="subject" required placeholder="${esc(t('m.subject_ph'))}" /></label>
+    <label class="field"><span>${esc(t('m.details'))}</span><textarea name="body" placeholder="${esc(t('m.reply_ph'))}"></textarea></label>
+    <button class="m-btn" type="submit">${esc(t('m.submit'))}</button>
+  </form>
+
+  <div class="m-list-title">${esc(t('m.my_tickets'))}</div>
+  ${mine.map((x) => `<div class="m-row">
+    <div class="grow"><div class="cell-strong">${esc(dv(lang, x.subject))}</div>
+      <div class="muted small">${esc(x.ref)} · ${esc(dayMonth(lang, x.created_at))}</div></div>
+    ${statusChip(t, lang, x.status)}
+  </div>`).join('')}
+
+  <div class="m-list-title">${esc(t('m.help'))}</div>
+  ${articles.map((a) => `<div class="m-row"><span class="cell-icon">${icon('book', 18)}</span><div class="grow"><div class="cell-strong">${esc(dv(lang, a.title))}</div><div class="muted small">${esc(t(`enum.${a.category}`))}</div></div></div>`).join('')}`;
+  return mShell({ t, lang, sub: t('m.client_title'), body, role: 'client', path });
+}
+
+export function accountPage({ t, lang, user, role, extra = {}, path }) {
+  const rows = [
+    [t('admin.tbl_name'), dv(lang, user.name)],
+    [t('admin.tbl_email'), user.email],
+    [t('admin.tbl_role'), t(`admin.role_${user.role}`)],
+    [t('admin.tbl_job'), dv(lang, user.job_title)],
+  ];
+  if (extra.phone) rows.push([t('land.contact_phone'), extra.phone]);
+  const body = `
+  <div class="m-list-title">${esc(t('m.account_title'))}</div>
+  ${rows.map(([k, v]) => `<div class="m-row"><div class="grow muted">${esc(k)}</div><span class="cell-strong">${esc(v)}</span></div>`).join('')}
+  <form method="post" action="/logout" class="m-form"><button class="m-btn m-btn-quiet" type="submit">${esc(t('common.logout'))}</button></form>`;
+  return mShell({ t, lang, sub: t('m.account_title'), body, role, path });
 }

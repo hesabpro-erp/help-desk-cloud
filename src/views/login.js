@@ -1,37 +1,39 @@
-import { esc, doc, BRAND } from './layout.js';
-import { num, pct } from '../format.js';
+import { doc, esc, icon, logo, langSwitch } from './layout.js';
+import { num } from '../format.js';
 
-export function loginPage({ kpis, error = '', next = '' }) {
+export function loginPage({ t, lang, kpis, error = '', next = '', email = '' }) {
   const body = `<div class="auth-wrap">
-  <aside class="auth-side">
-    <div class="brand" style="color:#fff;font-size:22px">${BRAND}</div>
-    <h2>صندوق واحد لكل تذاكرك</h2>
-    <p>تذاكر البريد والدردشة والواتساب والموقع، مع اتفاقية خدمة وردود جاهزة وتقارير رضا العملاء.</p>
-    <div class="stats">
-      <div><b>${num(kpis.open)}</b><span>تذكرة مفتوحة</span></div>
-      <div><b>${num(kpis.first_response)} د</b><span>أول رد</span></div>
-      <div><b>${pct(kpis.csat)}</b><span>رضا العملاء</span></div>
-    </div>
-  </aside>
-  <main class="auth-main">
-    <div class="auth-card">
-      <h1>تسجيل الدخول</h1>
-      <div class="sub">ادخل بحساب الفريق أو حساب العميل.</div>
-      ${error ? `<div class="alert alert-error">${esc(error)}</div>` : ''}
-      <form method="post" action="/login">
-        <input type="hidden" name="next" value="${esc(next)}" />
-        <div class="field"><label for="email">البريد الإلكتروني</label><input id="email" name="email" type="email" autocomplete="username" required /></div>
-        <div class="field"><label for="password">كلمة المرور</label><input id="password" name="password" type="password" autocomplete="current-password" required /></div>
-        <button class="btn btn-cta btn-block" type="submit">دخول</button>
-      </form>
-      <div class="demo-accounts">
-        <h4>حسابات تجريبية للدخول السريع</h4>
-        <form method="post" action="/login"><input type="hidden" name="email" value="admin@daamcloud.app" /><input type="hidden" name="password" value="admin1234" /><button class="demo-btn" type="submit"><b>مديرة الدعم</b><small>admin@daamcloud.app</small></button></form>
-        <form method="post" action="/login"><input type="hidden" name="email" value="agent@daamcloud.app" /><input type="hidden" name="password" value="agent1234" /><button class="demo-btn" type="submit"><b>موظف دعم</b><small>agent@daamcloud.app</small></button></form>
-        <form method="post" action="/login"><input type="hidden" name="email" value="client@daamcloud.app" /><input type="hidden" name="password" value="client1234" /><button class="demo-btn" type="submit"><b>عميلة</b><small>client@daamcloud.app</small></button></form>
+  <section class="auth-side">
+    <div class="auth-side-top">${logo({ t, href: '/', size: 36, tone: 'light' })}${langSwitch({ lang, path: '/login' })}</div>
+    <div class="auth-side-mid">
+      <h2>${esc(t('login.side_title'))}</h2>
+      <p>${esc(t('login.side_sub'))}</p>
+      <div class="auth-stats">
+        <div><b>${num(lang, kpis.open)}</b><span>${esc(t('land.kpi_open'))}</span></div>
+        <div><b>${num(lang, kpis.first_response)}</b><span>${esc(t('land.kpi_first'))}</span></div>
+        <div><b>${num(lang, kpis.csat)}%</b><span>${esc(t('land.kpi_csat'))}</span></div>
       </div>
     </div>
-  </main>
+    <div class="auth-side-foot">${icon('shield', 16)}<span>${esc(t('login.secure'))}</span></div>
+  </section>
+  <section class="auth-main">
+    <form class="auth-card" method="post" action="/login">
+      <h1>${esc(t('login.title'))}</h1>
+      <p class="muted">${esc(t('login.sub'))}</p>
+      ${error ? `<div class="alert alert-error"><span>${esc(error)}</span></div>` : ''}
+      <input type="hidden" name="next" value="${esc(next)}" />
+      <label class="field"><span>${esc(t('login.email'))}</span><input name="email" type="email" required autocomplete="username" value="${esc(email)}" placeholder="admin@daamcloud.app" /></label>
+      <label class="field"><span>${esc(t('login.password'))}</span><input name="password" type="password" required autocomplete="current-password" placeholder="••••••••" /></label>
+      <button class="btn btn-primary btn-block" type="submit">${esc(t('login.submit'))}</button>
+      <div class="demo-accounts">
+        <div class="demo-title">${esc(t('login.demo_title'))}</div>
+        <a class="demo-btn" href="/login/demo/admin"><b>admin@daamcloud.app</b><span>${esc(t('login.demo_admin'))}</span></a>
+        <a class="demo-btn" href="/login/demo/agent"><b>agent@daamcloud.app</b><span>${esc(t('login.demo_agent'))}</span></a>
+        <a class="demo-btn" href="/login/demo/client"><b>client@daamcloud.app</b><span>${esc(t('login.demo_client'))}</span></a>
+      </div>
+      <a class="back-link" href="/">${esc(t('login.back'))}</a>
+    </form>
+  </section>
 </div>`;
-  return doc({ title: `تسجيل الدخول · ${BRAND}`, description: 'تسجيل الدخول', body });
+  return doc({ lang, t, title: `${t('login.title')} · Help Desk Cloud`, description: t('login.sub'), body, bodyClass: 'auth' });
 }

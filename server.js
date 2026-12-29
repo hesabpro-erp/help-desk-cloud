@@ -2,23 +2,21 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { one, all, run, isSeeded, setSetting } from './src/db.js';
+import { one, all, isSeeded, setSetting } from './src/db.js';
 import { seedDatabase } from './src/seed.js';
-import { verifyPassword, signSession, readSession } from './src/auth.js';
+import { hashPassword, verifyPassword, signSession, readSession } from './src/auth.js';
 import * as q from './src/queries.js';
+import { ctxFor, resolveLang, LANG_COOKIE } from './src/i18n.js';
 import { landingPage } from './src/views/landing.js';
 import { loginPage } from './src/views/login.js';
 import * as admin from './src/views/admin.js';
-import { agentApp, clientApp } from './src/views/mobile.js';
+import { agentApp, clientApp, accountPage } from './src/views/mobile.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const PORT = Number(process.env.PORT || 3000);
 
-if (!isSeeded()) {
-  seedDatabase();
-  console.log('seeded demo database');
-}
+if (!isSeeded()) { seedDatabase(); console.log('seeded demo database'); }
 
 const MIME = { '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon' };
 
@@ -30,13 +28,11 @@ function parseCookies(header = '') {
   }
   return out;
 }
-
 function currentUser(req) {
   const session = readSession(parseCookies(req.headers.cookie || '').hd_session);
   if (!session) return null;
   return one('SELECT * FROM users WHERE id = ?', session.uid) || null;
 }
-
 function readBody(req) {
   return new Promise((resolve, reject) => {
     let raw = '';
@@ -45,9 +41,6 @@ function readBody(req) {
     req.on('error', reject);
   });
 }
-
-const NOW = () => new Date().toISOString().slice(0, 19).replace('T', ' ');
-
 const redirect = (res, location, headers = {}) => { res.writeHead(302, { Location: location, ...headers }); res.end(); };
 const sendHtml = (res, html, status = 200) => { res.writeHead(status, { 'Content-Type': 'text/html; charset=utf-8' }); res.end(html); };
 
@@ -55,52 +48,65 @@ function serveStatic(req, res, pathname) {
   const file = path.join(PUBLIC_DIR, pathname.replace(/^\/+/, ''));
   if (!file.startsWith(PUBLIC_DIR) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) return false;
   const body = fs.readFileSync(file);
-  res.writeHead(200, {
-    'Content-Type': MIME[path.extname(file)] || 'application/octet-stream',
-    'Cache-Control': path.extname(file) === '.woff2' ? 'public, max-age=31536000, immutable' : 'public, max-age=60',
-    'Content-Length': body.length,
-  });
+  res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': path.extname(file) === '.woff2' ? 'public, max-age=31536000, immutable' : 'public, max-age=60', 'Content-Length': body.length });
   res.end(body);
   return true;
 }
-
 function homeFor(user) {
   if (!user) return '/login';
   if (user.role === 'agent') return '/m/agent';
   if (user.role === 'client') return '/m/client';
   return '/app';
 }
-
 function setSession(user) {
   const token = signSession({ uid: user.id, exp: Date.now() + 1000 * 60 * 60 * 24 * 7 });
   return `hd_session=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${60 * 60 * 24 * 7}`;
 }
+const pagePath = (pathname, url) => pathname + (url.search || '');
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
   const pathname = decodeURIComponent(url.pathname);
-  const msg = url.searchParams.get('msg') || '';
-  const err = url.searchParams.get('err') || '';
+  const cookies = parseCookies(req.headers.cookie || '');
+  const lang = resolveLang(cookies[LANG_COOKIE], url.searchParams.get('lang'));
+  const { t } = ctxFor(lang);
+  const langParam = url.searchParams.get('lang');
+  const langCookie = (langParam === 'ar' || langParam === 'en') ? `${LANG_COOKIE}=${langParam}; Path=/; SameSite=Lax; Max-Age=${60 * 60 * 24 * 365}` : '';
+  if (langCookie && cookies[LANG_COOKIE] !== langParam) res.setHeader('Set-Cookie', langCookie);
+
+  const flash = url.searchParams.get('msg') ? t(url.searchParams.get('msg')) : '';
+  const error = url.searchParams.get('err') ? t(url.searchParams.get('err')) : '';
 
   if (pathname === '/api/health') {
     res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ ok: true, tickets: one('SELECT count(*) AS n FROM tickets').n, open: q.kpis().open }));
+    res.end(JSON.stringify({ ok: true, tickets: one('SELECT count(*) AS n FROM tickets').n, open: one("SELECT count(*) AS n FROM tickets WHERE status IN ('مفتوح','قيد الرد')").n, users: one('SELECT count(*) AS n FROM users').n }));
     return;
   }
-
   if (serveStatic(req, res, pathname)) return;
 
   const user = currentUser(req);
+  const page = pagePath(pathname, url);
 
   try {
-    if (pathname === '/' && req.method === 'GET') {
-      sendHtml(res, landingPage({ kpis: q.kpis(), series: q.dailySeries(14), articles: q.featuredArticles(6), team: q.team() }));
+    if (pathname.startsWith('/lang/') && req.method === 'GET') {
+      const code = pathname.split('/').pop();
+      const next = url.searchParams.get('next') || '/';
+      const safe = next.startsWith('/') ? next : '/';
+      if (code === 'ar' || code === 'en') {
+        redirect(res, safe, { 'Set-Cookie': `${LANG_COOKIE}=${code}; Path=/; SameSite=Lax; Max-Age=${60 * 60 * 24 * 365}` });
+        return;
+      }
+      redirect(res, safe);
       return;
     }
 
+    if (pathname === '/' && req.method === 'GET') {
+      sendHtml(res, landingPage({ t, lang, kpis: q.kpis(), series: q.dailySeries(14), featured: q.featuredArticles(4), settings: q.settingsMap() }));
+      return;
+    }
     if (pathname === '/login' && req.method === 'GET') {
       if (user) return redirect(res, homeFor(user));
-      sendHtml(res, loginPage({ kpis: q.kpis(), next: url.searchParams.get('next') || '' }));
+      sendHtml(res, loginPage({ t, lang, kpis: q.kpis(), next: url.searchParams.get('next') || '' }));
       return;
     }
     if (pathname === '/login' && req.method === 'POST') {
@@ -108,10 +114,10 @@ const server = http.createServer(async (req, res) => {
       const email = String(b.get('email') || '').trim().toLowerCase();
       const found = one('SELECT * FROM users WHERE lower(email) = ?', email);
       if (!found || !verifyPassword(String(b.get('password') || ''), found.password_hash)) {
-        sendHtml(res, loginPage({ error: 'البريد الإلكتروني أو كلمة المرور غير صحيحة', kpis: q.kpis() }), 401);
+        sendHtml(res, loginPage({ t, lang, error: t('login.err'), kpis: q.kpis(), email }), 401);
         return;
       }
-      redirect(res, b.get('next') || homeFor(found), { 'Set-Cookie': setSession(found) });
+      redirect(res, b.get('next') || homeFor(found), { 'Set-Cookie': langCookie ? [setSession(found), langCookie] : setSession(found) });
       return;
     }
     if (pathname.startsWith('/login/demo/') && req.method === 'GET') {
@@ -130,65 +136,102 @@ const server = http.createServer(async (req, res) => {
       if (user.role !== 'admin') return redirect(res, homeFor(user));
 
       if (pathname === '/app') {
-        const near = all(`SELECT t.*, c.name AS customer, c.photo AS customer_photo FROM tickets t
-          JOIN customers c ON c.id = t.customer_id WHERE t.status IN ('مفتوح','قيد الرد')
-          ORDER BY t.created_at DESC LIMIT 4`);
         sendHtml(res, admin.dashboardPage({
-          user, kpis: q.kpis(), series: q.dailySeries(14), stats: q.ticketStats(), activity: q.activityFeed(),
-          recent: q.tickets({ status: 'مفتوح', limit: 6 }).concat(q.tickets({ status: 'قيد الرد', limit: 4 })), sla: q.slaRows(), flash: msg,
+          t, lang, user, kpis: q.kpis(), series: q.dailySeries(14), cats: q.categoryStats(),
+          priorities: q.prioritySplit(), recent: q.tickets({ limit: 6 }), sla: q.slaRows(), flash, path: page,
         }));
         return;
       }
-      if (pathname === '/app/inbox') {
+
+      if (pathname === '/app/inbox' && req.method === 'GET') {
         const filters = { q: url.searchParams.get('q') || '', status: url.searchParams.get('status') || '', category: url.searchParams.get('category') || '', priority: url.searchParams.get('priority') || '' };
-        sendHtml(res, admin.inboxPage({ user, rows: q.tickets({ ...filters, limit: 40 }), stats: q.ticketStats(), opts: q.filterOptions(), filters }));
+        sendHtml(res, admin.inboxPage({
+          t, lang, user, rows: q.tickets(filters), opts: q.filterOptions(), filters,
+          customers: q.customerRows(), agents: q.agentsAll(), flash, error, path: page,
+        }));
         return;
+      }
+      if (pathname === '/app/tickets' && req.method === 'POST') {
+        const b = await readBody(req);
+        const subject = String(b.get('subject') || '').trim();
+        const customerId = String(b.get('customer_id') || '');
+        if (!subject || !customerId) return redirect(res, '/app/inbox?err=inbox.err');
+        const id = q.createTicket({
+          subject, customer_id: customerId, agent_id: b.get('agent_id'),
+          channel: String(b.get('channel') || 'بريد'), priority: String(b.get('priority') || 'عادي'),
+          category: String(b.get('category') || 'أخرى'),
+        });
+        const body = String(b.get('body') || '').trim();
+        const cust = q.customerById(Number(customerId));
+        if (body) q.createMessage(Number(id), 'عميل', cust ? cust.name : '', body);
+        return redirect(res, `/app/ticket?id=${id}&msg=inbox.created_msg`);
+      }
+      const del = pathname.match(/^\/app\/tickets\/(\d+)\/delete$/);
+      if (del && req.method === 'POST') {
+        q.deleteTicket(Number(del[1]));
+        return redirect(res, '/app/inbox?msg=inbox.deleted_msg');
       }
       if (pathname === '/app/ticket') {
-        const t = q.ticketById(Number(url.searchParams.get('id') || 0));
-        if (!t) return sendHtml(res, '<p>التذكرة غير موجودة</p>', 404);
-        sendHtml(res, admin.ticketPage({ user, t }));
+        const ticket = q.ticketById(Number(url.searchParams.get('id') || 0));
+        if (!ticket) return redirect(res, '/app/inbox');
+        sendHtml(res, admin.ticketPage({ t, lang, user, ticket, flash, error, path: page }));
         return;
       }
-      if (pathname === '/app/ticket/reply' && req.method === 'POST') {
+      const reply = pathname.match(/^\/app\/tickets\/(\d+)\/reply$/);
+      if (reply && req.method === 'POST') {
         const b = await readBody(req);
-        const id = Number(b.get('id') || 0);
         const body = String(b.get('body') || '').trim();
-        if (id && body) {
-          run('INSERT INTO messages (ticket_id,side,author,body,created_at) VALUES (?,?,?,?,?)', id, 'فريق', user.name, body.slice(0, 600), NOW());
-          run('UPDATE tickets SET status = ? WHERE id = ?', b.get('close') ? 'محلول' : 'قيد الرد', id);
-        }
-        redirect(res, `/app/ticket?id=${id}&msg=` + encodeURIComponent('تم إرسال الرد'));
-        return;
+        const id = Number(reply[1]);
+        if (!body) return redirect(res, `/app/ticket?id=${id}&err=ticket.err_reply`);
+        q.createMessage(id, 'فريق', user.name, body);
+        return redirect(res, `/app/ticket?id=${id}&msg=ticket.replied`);
       }
-      if (pathname === '/app/sla') {
-        const near = all(`SELECT t.*, c.name AS customer, c.photo AS customer_photo FROM tickets t
-          JOIN customers c ON c.id = t.customer_id WHERE t.status IN ('مفتوح','قيد الرد') AND t.priority IN ('عاجل','مرتفع')
-          ORDER BY t.created_at LIMIT 5`);
-        sendHtml(res, admin.slaPage({ user, rows: q.slaRows(), stats: { near } }));
-        return;
-      }
+
+      if (pathname === '/app/customers') { sendHtml(res, admin.customersPage({ t, lang, user, rows: q.customerRows(), path: page })); return; }
+      if (pathname === '/app/team') { sendHtml(res, admin.teamPage({ t, lang, user, rows: q.team(), path: page })); return; }
+      if (pathname === '/app/sla') { sendHtml(res, admin.slaPage({ t, lang, user, rows: q.slaRows(), path: page })); return; }
       if (pathname === '/app/knowledge') {
         const filters = { q: url.searchParams.get('q') || '', category: url.searchParams.get('category') || '', status: url.searchParams.get('status') || '' };
-        sendHtml(res, admin.knowledgePage({ user, rows: q.articles({ ...filters, limit: 40 }), stats: q.articleStats(), filters, opts: { categories: q.filterOptions().categories } }));
+        sendHtml(res, admin.knowledgePage({ t, lang, user, rows: q.articles(filters), stats: q.articleStats(), opts: { categories: q.filterOptions().categories }, filters, path: page }));
         return;
       }
-      if (pathname === '/app/macros') { sendHtml(res, admin.macrosPage({ user, rows: q.macros() })); return; }
-      if (pathname === '/app/automation') { sendHtml(res, admin.automationPage({ user, rows: q.automations() })); return; }
-      if (pathname === '/app/csat') { sendHtml(res, admin.csatPage({ user, data: q.csatData(), rows: q.csatRows(12) })); return; }
-      if (pathname === '/app/team') { sendHtml(res, admin.teamPage({ user, rows: q.team() })); return; }
-      if (pathname === '/app/reports') { sendHtml(res, admin.reportsPage({ user, data: q.reportData() })); return; }
+      if (pathname === '/app/macros') { sendHtml(res, admin.macrosPage({ t, lang, user, rows: q.macros(), path: page })); return; }
+      if (pathname === '/app/automation') { sendHtml(res, admin.automationPage({ t, lang, user, rows: q.automations(), path: page })); return; }
+      if (pathname === '/app/csat') { sendHtml(res, admin.csatPage({ t, lang, user, data: q.csatData(), rows: q.csatRows(12), path: page })); return; }
+      if (pathname === '/app/reports') { sendHtml(res, admin.reportsPage({ t, lang, user, data: q.reportData(), path: page })); return; }
+
       if (pathname === '/app/admin' && req.method === 'GET') {
-        sendHtml(res, admin.adminPage({ user, settings: q.brandSettings(), accounts: all('SELECT * FROM users ORDER BY id'), flash: msg, error: err }));
+        sendHtml(res, admin.adminPage({ t, lang, user, accounts: q.userList(), settings: q.settingsMap(), flash, error, path: page }));
         return;
       }
       if (pathname === '/app/admin' && req.method === 'POST') {
         const b = await readBody(req);
-        for (const key of ['brand_name', 'support_phone', 'support_email', 'work_hours', 'csat_target']) if (b.has(key)) setSetting(key, String(b.get(key) || ''));
-        redirect(res, '/app/admin?msg=' + encodeURIComponent('تم حفظ الإعدادات'));
-        return;
+        for (const key of ['brand_name', 'support_email', 'support_phone']) if (b.has(key)) setSetting(key, String(b.get(key) || ''));
+        return redirect(res, '/app/admin?msg=admin.saved');
       }
-      sendHtml(res, '<p>الصفحة غير موجودة</p>', 404);
+      if (pathname === '/app/admin/users' && req.method === 'POST') {
+        const b = await readBody(req);
+        const name = String(b.get('name') || '').trim();
+        const email = String(b.get('email') || '').trim().toLowerCase();
+        const password = String(b.get('password') || '');
+        const role = ['admin', 'agent', 'client'].includes(String(b.get('role'))) ? String(b.get('role')) : 'admin';
+        if (!name || !email || !password) return redirect(res, '/app/admin?err=admin.err_fields');
+        if (password.length < 8) return redirect(res, '/app/admin?err=admin.err_password');
+        if (q.userByEmail(email)) return redirect(res, '/app/admin?err=admin.err_email');
+        q.createUser({ name, email, role, password_hash: hashPassword(password), job_title: String(b.get('job_title') || '').trim() || (role === 'admin' ? 'مديرة الدعم' : role === 'agent' ? 'موظف دعم' : 'عميل') });
+        return redirect(res, '/app/admin?msg=admin.added');
+      }
+      const delUser = pathname.match(/^\/app\/admin\/users\/(\d+)\/delete$/);
+      if (delUser && req.method === 'POST') {
+        const id = Number(delUser[1]);
+        const target = one('SELECT * FROM users WHERE id = ?', id);
+        if (!target) return redirect(res, '/app/admin?err=admin.err_fields');
+        if (id === user.id) return redirect(res, '/app/admin?err=admin.err_self');
+        if (target.role === 'admin' && q.countAdmins() <= 1) return redirect(res, '/app/admin?err=admin.err_last_admin');
+        q.deleteUser(id);
+        return redirect(res, '/app/admin?msg=admin.deleted');
+      }
+      sendHtml(res, '<p>404</p>', 404);
       return;
     }
 
@@ -197,16 +240,17 @@ const server = http.createServer(async (req, res) => {
       if (user.role !== 'agent') return redirect(res, homeFor(user));
       if (pathname === '/m/agent/reply' && req.method === 'POST') {
         const b = await readBody(req);
-        const mine = q.agentPayload(user.agent_id || 1).mine;
-        if (mine[0]) {
-          run('INSERT INTO messages (ticket_id,side,author,body,created_at) VALUES (?,?,?,?,?)',
-            mine[0].id, 'فريق', user.name, String(b.get('body') || 'رد من التطبيق').slice(0, 600), NOW());
-          run('UPDATE tickets SET status = ? WHERE id = ?', b.get('close') ? 'محلول' : 'قيد الرد', mine[0].id);
-        }
-        redirect(res, '/m/agent?msg=' + encodeURIComponent('تم إرسال الرد على التذكرة الأولى'));
+        const id = Number(b.get('ticket_id') || 0);
+        const body = String(b.get('body') || '').trim();
+        if (id && body) q.createMessage(id, 'فريق', user.name, body);
+        return redirect(res, '/m/agent?msg=m.sent');
+      }
+      if (pathname === '/m/agent/account') {
+        sendHtml(res, accountPage({ t, lang, user, role: 'agent', extra: { phone: user.phone }, path: page }));
         return;
       }
-      sendHtml(res, agentApp({ user, ...q.agentPayload(user.agent_id || 1), flash: msg }));
+      const payload = q.agentPayload(user.agent_id || 1);
+      sendHtml(res, agentApp({ t, lang, ...payload, flash, path: page }));
       return;
     }
 
@@ -216,23 +260,27 @@ const server = http.createServer(async (req, res) => {
       if (pathname === '/m/client/ticket' && req.method === 'POST') {
         const b = await readBody(req);
         const subject = String(b.get('subject') || '').trim();
+        const body = String(b.get('body') || '').trim();
+        const custId = user.customer_id || 1;
         if (subject) {
-          const n = one('SELECT coalesce(max(id),0) AS m FROM tickets').m;
-          run(`INSERT INTO tickets (ref,subject,customer_id,agent_id,channel,priority,status,category,created_at,first_response_min,resolved_at,satisfaction,photo)
-            VALUES (?,?,?,?,?,?,?,?,?,NULL,NULL,NULL,?)`,
-            `HD-${2600 + n + 1}`, subject.slice(0, 90), user.customer_id || 1, 1, 'الموقع', 'عادي', 'مفتوح', String(b.get('category') || 'أخرى'), NOW(), 'cat-kb.jpg');
+          const id = q.createTicket({ subject, customer_id: custId, agent_id: null, channel: 'الموقع', priority: 'عادي', category: 'أخرى' });
+          if (body) q.createMessage(Number(id), 'عميل', user.name, body);
         }
-        redirect(res, '/m/client?msg=' + encodeURIComponent('تم فتح التذكرة، وسيتم الرد خلال ساعة عمل'));
+        return redirect(res, '/m/client?msg=m.created');
+      }
+      if (pathname === '/m/client/account') {
+        sendHtml(res, accountPage({ t, lang, user, role: 'client', extra: { phone: user.phone }, path: page }));
         return;
       }
-      sendHtml(res, clientApp({ user, ...q.clientPayload(user.customer_id || 1), flash: msg }));
+      const payload = q.clientPayload(user.customer_id || 1);
+      sendHtml(res, clientApp({ t, lang, ...payload, flash, path: page }));
       return;
     }
 
-    sendHtml(res, '<p>الصفحة غير موجودة</p>', 404);
+    sendHtml(res, '<p>404</p>', 404);
   } catch (e) {
     console.error(e);
-    sendHtml(res, '<p>حدث خطأ غير متوقع</p>', 500);
+    sendHtml(res, '<p>500</p>', 500);
   }
 });
 

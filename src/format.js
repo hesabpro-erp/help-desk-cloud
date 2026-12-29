@@ -1,29 +1,47 @@
-const MONTHS = [
-  'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
-  'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر',
-];
+import { MONTHS, MONTHS_LONG, WEEKDAYS, WEEKDAYS_SHORT } from './i18n.js';
 
-const DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+// Numbers use Latin digits in both languages (Egyptian convention), with
+// grouping and currency wording chosen per language.
+const nfCache = new Map();
+function nf(lang, min = 0, max = 0) {
+  const key = `${lang}:${min}:${max}`;
+  if (!nfCache.has(key)) {
+    nfCache.set(key, new Intl.NumberFormat(lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', {
+      minimumFractionDigits: min,
+      maximumFractionDigits: max,
+    }));
+  }
+  return nfCache.get(key);
+}
 
-const nf = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
-const nf2 = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+export function num(lang, value) {
+  return nf(lang, 0, 0).format(Number(value || 0));
+}
 
-export function money(value, currency = 'ج') {
+export function num1(lang, value) {
   const n = Number(value || 0);
-  return `${nf.format(n)} ${currency}`;
+  return Number.isInteger(n) ? nf(lang, 0, 0).format(n) : nf(lang, 0, 1).format(n);
 }
 
-export function money2(value, currency = 'ج') {
+export function money(lang, value) {
+  const n = Math.round(Number(value || 0));
+  return lang === 'ar' ? `${nf(lang, 0, 0).format(n)} ج.م` : `EGP ${nf(lang, 0, 0).format(n)}`;
+}
+
+export function money2(lang, value) {
   const n = Number(value || 0);
-  return `${nf2.format(n)} ${currency}`;
+  return lang === 'ar' ? `${nf(lang, 2, 2).format(n)} ج.م` : `EGP ${nf(lang, 2, 2).format(n)}`;
 }
 
-export function num(value) {
-  return nf.format(Number(value || 0));
+export function pct(lang, value) {
+  return `${nf(lang, 0, 0).format(Number(value || 0))}%`;
 }
 
-export function pct(value) {
-  return `${nf.format(Number(value || 0))}%`;
+function parts(input) {
+  const raw = String(input || '');
+  const iso = /^\d{4}-\d{2}-\d{2}$/.test(raw);
+  const d = iso ? new Date(`${raw}T09:00:00`) : new Date(input);
+  return { d, iso };
 }
 
 export function isoDate(date) {
@@ -34,25 +52,48 @@ export function isoDate(date) {
   return `${y}-${m}-${day}`;
 }
 
-export function arDate(input) {
-  const d = new Date(input);
-  return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+// 2026-12-29 -> "29 Dec 2026" / "29 ديسمبر 2026"
+export function date(lang, input) {
+  const { d } = parts(input);
+  if (Number.isNaN(d.getTime())) return '';
+  return `${d.getDate()} ${MONTHS[lang][d.getMonth()]} ${d.getFullYear()}`;
 }
 
-export function arShortDate(input) {
-  const d = new Date(input);
-  return `${d.getDate()} ${MONTHS[d.getMonth()]}`;
+export function dateLong(lang, input) {
+  const { d } = parts(input);
+  if (Number.isNaN(d.getTime())) return '';
+  return `${d.getDate()} ${MONTHS_LONG[lang][d.getMonth()]} ${d.getFullYear()}`;
 }
 
-export function arDay(input) {
-  return DAYS[new Date(input).getDay()];
+// "29 Dec" / "29 ديسمبر"
+export function dayMonth(lang, input) {
+  const { d } = parts(input);
+  if (Number.isNaN(d.getTime())) return '';
+  return `${d.getDate()} ${MONTHS[lang][d.getMonth()]}`;
 }
 
-export function arDateTime(input) {
-  const d = new Date(input);
-  const hh = String(d.getHours()).padStart(2, '0');
-  const mm = String(d.getMinutes()).padStart(2, '0');
-  return `${arShortDate(d)} · ${hh}:${mm}`;
+export function monthLabel(lang, yyyymm) {
+  const [y, m] = String(yyyymm).split('-').map(Number);
+  return `${MONTHS[lang][m - 1]} ${y}`;
+}
+
+export function weekday(lang, input) {
+  const { d } = parts(input);
+  if (Number.isNaN(d.getTime())) return '';
+  return WEEKDAYS[lang][d.getDay()];
+}
+
+export function weekdayShort(lang, input) {
+  const { d } = parts(input);
+  if (Number.isNaN(d.getTime())) return '';
+  return WEEKDAYS_SHORT[lang][d.getDay()];
+}
+
+export function todayIso(offset = 0) {
+  const d = new Date();
+  d.setHours(9, 0, 0, 0);
+  d.setDate(d.getDate() + offset);
+  return isoDate(d);
 }
 
 export function daysAgo(n) {
@@ -62,35 +103,4 @@ export function daysAgo(n) {
   return d;
 }
 
-export { MONTHS, DAYS };
-
-export function todayIso(offset = 0) {
-  const d = new Date();
-  d.setHours(9, 0, 0, 0);
-  d.setDate(d.getDate() + offset);
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${d.getFullYear()}-${m}-${day}`;
-}
-
-export function arDayMonth(iso) {
-  const [y, m, d] = String(iso).split('-').map(Number);
-  return `${d} ${MONTHS[m - 1]}`;
-}
-
-export function arWeekday(iso) {
-  const [y, m, d] = String(iso).split('-').map(Number);
-  return DAYS[new Date(y, m - 1, d).getDay()];
-}
-
-// 18:00 -> "6 م"
-export function arClock(time) {
-  const [h, mm] = String(time).split(':').map(Number);
-  const suffix = h < 12 ? 'ص' : 'م';
-  const hour = h % 12 === 0 ? 12 : h % 12;
-  return mm === 0 ? `${hour} ${suffix}` : `${hour}:${String(mm).padStart(2, '0')} ${suffix}`;
-}
-
-export function ageFromYear(year) {
-  return new Date().getFullYear() - Number(year);
-}
+export { MONTHS, WEEKDAYS };

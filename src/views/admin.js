@@ -1,411 +1,452 @@
-import { esc, icon, adminShell } from './layout.js';
-import { num, pct, arShortDate, arDay } from '../format.js';
+import { adminShell, esc, icon, kpi, td, confirmForm, statusChip } from './layout.js';
+import { num, num1, date, dayMonth, weekday, monthLabel, pct } from '../format.js';
+import { dv } from '../i18n.js';
 
-const CHIP = { 'عاجل': 'red', 'مرتفع': 'amber', 'عادي': 'navy', 'منخفض': 'grey' };
-const STCHIP = { 'مفتوح': 'amber', 'قيد الرد': 'navy', 'بانتظار العميل': 'grey', 'محلول': 'green', 'مغلق': 'grey' };
-const chip = (text, kind) => `<span class="chip ${kind || ''}">${esc(text)}</span>`;
-const stChip = (s) => chip(s, STCHIP[s] || 'grey');
-const prChip = (p) => chip(p, CHIP[p] || 'grey');
-
-function kpiCard(label, value, hint, cls = '') {
-  return `<div class="kpi"><div class="l">${esc(label)}</div><div class="v">${value}</div><div class="hint ${cls}">${esc(hint)}</div></div>`;
+function volumeChart(lang, t, series, height = 240) {
+  const max = Math.max(...series.map((s) => Math.max(s.created, s.closed)), 1);
+  return `<div class="chart months" style="height:${height}px" role="img">
+    ${series.map((s) => `<div class="col">
+      <div class="val">${num(lang, s.created)}</div>
+      <div class="bar-pair">
+        <div class="bar alt" style="height:${Math.max(6, Math.round((s.created / max) * 100))}%" title="${esc(dayMonth(lang, s.day))} · ${num(lang, s.created)} ${esc(t('reports.created'))}"></div>
+        <div class="bar" style="height:${Math.max(6, Math.round((s.closed / max) * 100))}%" title="${esc(dayMonth(lang, s.day))} · ${num(lang, s.closed)} ${esc(t('reports.resolved'))}"></div>
+      </div>
+      <div class="col-x">${esc(dayMonth(lang, s.day))}</div></div>`).join('')}
+  </div>
+  <div class="legend"><span><i class="dot rev"></i>${esc(t('reports.created'))}</span><span><i class="dot exp"></i>${esc(t('reports.resolved'))}</span></div>`;
 }
 
-function barChart(series, alt = false) {
-  const max = Math.max(...series.map((d) => d.created), 1);
-  return `<div class="chart">${series.map((d, i) => `<div class="col" title="${d.created}">
-    <div class="bar${alt && i % 2 ? ' bar-alt' : ''}" style="height:${Math.max(6, Math.round((d.created / max) * 100))}%"></div>
-    <div class="cap">${arShortDate(d.day)}</div></div>`).join('')}</div>`;
+function enumSelect(t, name, values, { value = '', placeholder = '' } = {}) {
+  return `<select name="${name}">
+    ${placeholder ? `<option value="">${esc(placeholder)}</option>` : ''}
+    ${values.map((v) => `<option value="${esc(v)}"${String(value) === v ? ' selected' : ''}>${esc(t(`enum.${v}`))}</option>`).join('')}
+  </select>`;
 }
 
-export function dashboardPage({ user, kpis, series, stats, activity, recent, sla, flash }) {
-  const total = activity.cats.reduce((a, c) => a + c.n, 0) || 1;
+export function dashboardPage({ t, lang, user, kpis, series, cats, priorities, recent, sla, flash, path }) {
+  const maxCat = Math.max(...cats.map((c) => c.n), 1);
   const content = `
-  <div class="kpi-grid three">
-    ${kpiCard('تذكرة مفتوحة', num(kpis.open), `${num(stats.urgent)} عاجلة تحتاج رد`)}
-    ${kpiCard('وقت أول رد', `${num(kpis.first_response)} د`, 'متوسط آخر ٩٠ يومًا', 'up')}
-    ${kpiCard('رضا العملاء', pct(kpis.csat), `${num(stats.resolved)} تذكرة محلولة`)}
+  <div class="kpi-grid four">
+    ${kpi(t, 'dash.kpi_open', num(lang, kpis.open), 'dash.kpi_open_hint')}
+    ${kpi(t, 'dash.kpi_today', num(lang, kpis.today), 'dash.kpi_today_hint')}
+    ${kpi(t, 'dash.kpi_first', `${num(lang, kpis.first_response)}`, 'dash.kpi_first_hint')}
+    ${kpi(t, 'dash.kpi_csat', `${num(lang, kpis.csat)}%`, 'dash.kpi_csat_hint')}
   </div>
-
-  <div class="split-2-1">
-    <section class="card">
-      <div class="card-head"><h3>الأداء خلال ١٤ يوم</h3><span class="muted">تذاكر جديدة ومغلقة</span></div>
-      <div class="card-body">${barChart(series, true)}</div>
-    </section>
-    <section class="card">
-      <div class="card-head"><h3>حالة الصندوق</h3><span class="muted">الآن</span></div>
-      <div class="card-body">
-        <div class="stat-line"><span>مفتوحة بانتظار أول رد</span><b>${num(stats.open)}</b></div>
-        <div class="stat-line"><span>قيد الرد</span><b>${num(stats.replying)}</b></div>
-        <div class="stat-line"><span>بانتظار العميل</span><b>${num(stats.waiting)}</b></div>
-        <div class="stat-line"><span>محلولة</span><b>${num(stats.resolved)}</b></div>
-        <div class="stat-line"><span>التزام اتفاقية الخدمة</span><b>${pct(Math.round(sla.reduce((a, s) => a + s.compliance, 0) / sla.length))}</b></div>
-      </div>
-    </section>
+  <div class="card">
+    <div class="card-head"><h3>${esc(t('dash.volume'))}</h3><span class="muted">${esc(t('dash.volume_note'))}</span></div>
+    ${volumeChart(lang, t, series)}
   </div>
-
-  <div class="split-2-1">
-    <section class="card">
-      <div class="card-head"><h3>آخر النشاط</h3><a class="muted" href="/app/inbox">كل التذاكر</a></div>
-      ${activity.cats.map((c) => {
-        const row = recent.find((r) => r.category === c.category) || recent[0];
-        return `<div class="activity-row">
-          <img class="thumb" src="/img/${esc(row.photo)}" alt="${esc(c.category)}" />
-          <div class="grow"><div class="name">${esc(c.category)}</div><div class="meta">${num(c.n)} تذكرة · ${num(c.urgent)} عاجلة · ${num(c.replying)} قيد الرد</div></div>
-          ${chip(c.urgent ? 'عاجلة' : c.replying ? 'قيد الرد' : 'للمطورين', c.urgent ? 'red' : 'navy')}
-          <a class="btn btn-sm btn-outline" href="/app/inbox?category=${encodeURIComponent(c.category)}">عرض</a>
-        </div>`;
-      }).join('')}
-      <div class="activity-row">
-        <img class="thumb" src="/img/cat-kb.jpg" alt="قاعدة المعرفة" />
-        <div class="grow"><div class="name">مقالات المساعدة</div><div class="meta">${num(activity.articles)} مقال منشور · ${num(kpis.articles)} ظاهر للعملاء</div></div>
-        ${chip('قاعدة المعرفة', 'grey')}
-        <a class="btn btn-sm btn-outline" href="/app/knowledge">عرض</a>
-      </div>
-    </section>
-    <section class="card">
-      <div class="card-head"><h3>تذاكر تحتاج رد</h3><span class="muted">${num(stats.open + stats.replying)}</span></div>
-      ${recent.slice(0, 5).map((t) => `<div class="queue-row">
-        <img src="/img/${esc(t.customer_photo)}" alt="${esc(t.customer)}" />
-        <div class="who"><b>${esc(t.subject)}</b><div class="meta">${esc(t.customer)} · ${esc(t.ref)} · ${esc(t.channel)}</div></div>
-        ${prChip(t.priority)}
-      </div>`).join('')}
-    </section>
+  <div class="two-col">
+    <div class="card">
+      <div class="card-head"><h3>${esc(t('dash.cats'))}</h3></div>
+      ${cats.map((c) => `<div class="stat-line"><span>${esc(dv(lang, c.category))}</span><span class="muted">${num(lang, c.open)} ${esc(t('reports.open'))}</span><b>${num(lang, c.n)}</b></div>
+        <div class="progress"><i style="width:${Math.round((c.n / maxCat) * 100)}%"></i></div>`).join('')}
+    </div>
+    <div class="card">
+      <div class="card-head"><h3>${esc(t('dash.sla'))}</h3><span class="muted">${esc(t('dash.sla_note'))}</span></div>
+      ${sla.map((s) => `<div class="stat-line"><span>${esc(dv(lang, s.priority))}</span><span class="muted">${num(lang, s.first_response_min)} ${esc(t('ticket.minutes'))} / ${num(lang, s.resolution_hours)} ${esc(t('ticket.hours'))}</span><b>${num1(lang, s.compliance)}%</b></div>
+        <div class="progress"><i style="width:${Math.min(100, Number(s.compliance) || 0)}%"></i></div>`).join('')}
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-head"><h3>${esc(t('dash.recent'))}</h3><a class="link" href="/app/inbox">${esc(t('dash.all_tickets'))}</a></div>
+    <div class="table-wrap"><table class="data inbox-table">
+      <thead><tr>
+        <th>${esc(t('inbox.subject'))}</th><th>${esc(t('inbox.customer'))}</th><th>${esc(t('inbox.priority'))}</th>
+        <th>${esc(t('inbox.status'))}</th><th>${esc(t('inbox.created'))}</th><th class="ta-end">${esc(t('common.actions'))}</th>
+      </tr></thead>
+      <tbody>${recent.map((x) => `<tr>
+        ${td(t('inbox.subject'), `<span class="cell-strong">${esc(dv(lang, x.subject))}</span><div class="muted small">${esc(x.ref)}</div>`)}
+        ${td(t('inbox.customer'), esc(dv(lang, x.customer)))}
+        ${td(t('inbox.priority'), statusChip(t, lang, x.priority))}
+        ${td(t('inbox.status'), statusChip(t, lang, x.status))}
+        ${td(t('inbox.created'), esc(dayMonth(lang, x.created_at)), 'muted')}
+        ${td(t('common.actions'), `<a class="btn btn-sm btn-quiet" href="/app/ticket?id=${x.id}">${esc(t('common.open'))}</a>`, 'ta-end')}
+      </tr>`).join('')}</tbody>
+    </table></div>
   </div>`;
-  return adminShell({ user, title: 'البوابة', active: '/app', content, flash });
+  return adminShell({ t, lang, user, title: t('dash.title'), active: '/app', content, flash, path });
 }
 
-export function inboxPage({ user, rows, stats, opts, filters }) {
-  const sel = rows[0];
-  const qs = (k, v) => {
-    const p = new URLSearchParams({ ...filters });
-    if (v) p.set(k, v); else p.delete(k);
-    const s = p.toString();
-    return `/app/inbox${s ? '?' + s : ''}`;
-  };
+export function inboxPage({ t, lang, user, rows, opts, filters, customers, agents, flash, error, path }) {
   const content = `
-  <div class="stage-row">
-    <div class="stage"><span class="n">${num(stats.open)}</span><span class="l">مفتوح</span></div>
-    <div class="stage"><span class="n">${num(stats.replying)}</span><span class="l">قيد الرد</span></div>
-    <div class="stage"><span class="n">${num(stats.waiting)}</span><span class="l">بانتظار العميل</span></div>
-    <div class="stage"><span class="n">${num(stats.resolved)}</span><span class="l">محلول</span></div>
-    <div class="stage"><span class="n">${num(stats.urgent)}</span><span class="l">عاجل مفتوح</span></div>
-  </div>
+  <details class="form-card"${error ? ' open' : ''}>
+    <summary>${icon('plus', 16)}<span>${esc(t('inbox.new'))}</span></summary>
+    <form class="form-grid" method="post" action="/app/tickets">
+      <label class="field wide"><span>${esc(t('inbox.subject'))}</span><input name="subject" required /></label>
+      <label class="field"><span>${esc(t('inbox.customer'))}</span>
+        <select name="customer_id" required>${customers.map((c) => `<option value="${c.id}">${esc(dv(lang, c.name))} — ${esc(dv(lang, c.company))}</option>`).join('')}</select>
+      </label>
+      <label class="field"><span>${esc(t('inbox.agent'))}</span>
+        <select name="agent_id"><option value="">${esc(t('inbox.unassigned'))}</option>${agents.map((a) => `<option value="${a.id}">${esc(dv(lang, a.name))}</option>`).join('')}</select>
+      </label>
+      <label class="field"><span>${esc(t('inbox.channel'))}</span>${enumSelect(t, 'channel', ['بريد', 'دردشة', 'واتساب', 'الموقع'], { value: 'بريد' })}</label>
+      <label class="field"><span>${esc(t('inbox.priority'))}</span>${enumSelect(t, 'priority', ['عاجل', 'مرتفع', 'عادي', 'منخفض'], { value: 'عادي' })}</label>
+      <label class="field"><span>${esc(t('inbox.category'))}</span>${enumSelect(t, 'category', ['مشكلة دخول', 'استفسار دفع', 'خطأ بالتطبيق', 'طلب ميزة', 'أخرى'], { value: 'أخرى' })}</label>
+      <label class="field wide"><span>${esc(t('inbox.first_msg'))}</span><input name="body" placeholder="${esc(t('inbox.first_msg_ph'))}" /></label>
+      <div class="form-actions"><button class="btn btn-primary" type="submit">${icon('plus', 15)}<span>${esc(t('inbox.new'))}</span></button></div>
+    </form>
+  </details>
 
-  <div class="card"><div class="card-body">
+  <div class="card">
+    <div class="card-head"><h3>${esc(t('inbox.filter'))}</h3><span class="muted">${num(lang, rows.length)} ${esc(t('inbox.count'))}</span></div>
     <form class="filter-bar" method="get" action="/app/inbox">
-      <input name="q" value="${esc(filters.q)}" placeholder="ابحث برقم التذكرة أو الموضوع أو اسم العميل" />
-      <select name="status"><option value="">كل الحالات</option>${opts.statuses.map((s) => `<option${filters.status === s ? ' selected' : ''}>${s}</option>`).join('')}</select>
-      <select name="category"><option value="">كل الأنواع</option>${opts.categories.map((s) => `<option${filters.category === s ? ' selected' : ''}>${s}</option>`).join('')}</select>
-      <select name="priority"><option value="">كل الأولويات</option>${opts.priorities.map((s) => `<option${filters.priority === s ? ' selected' : ''}>${s}</option>`).join('')}</select>
-      <button class="btn" type="submit">تصفية</button>
-      <a class="btn btn-outline" href="/app/inbox">إعادة ضبط</a>
+      <input name="q" value="${esc(filters.q)}" placeholder="${esc(t('inbox.search_ph'))}" />
+      <select name="status"><option value="">${esc(t('inbox.all_status'))}</option>${opts.statuses.map((s) => `<option value="${esc(s)}"${filters.status === s ? ' selected' : ''}>${esc(t(`enum.${s}`))}</option>`).join('')}</select>
+      <select name="category"><option value="">${esc(t('inbox.all_cats'))}</option>${opts.categories.map((s) => `<option value="${esc(s)}"${filters.category === s ? ' selected' : ''}>${esc(t(`enum.${s}`))}</option>`).join('')}</select>
+      <select name="priority"><option value="">${esc(t('inbox.all_prio'))}</option>${opts.priorities.map((s) => `<option value="${esc(s)}"${filters.priority === s ? ' selected' : ''}>${esc(t(`enum.${s}`))}</option>`).join('')}</select>
+      <button class="btn btn-sm" type="submit">${esc(t('common.apply'))}</button>
+      <a class="btn btn-sm btn-quiet" href="/app/inbox">${esc(t('common.reset'))}</a>
     </form>
-  </div></div>
+    ${rows.length ? `<div class="table-wrap"><table class="data inbox-table">
+      <thead><tr>
+        <th>${esc(t('inbox.subject'))}</th><th>${esc(t('inbox.customer'))}</th><th>${esc(t('inbox.agent'))}</th>
+        <th>${esc(t('inbox.priority'))}</th><th>${esc(t('inbox.status'))}</th><th class="ta-end">${esc(t('common.actions'))}</th>
+      </tr></thead>
+      <tbody>${rows.map((x) => `<tr>
+        ${td(t('inbox.subject'), `<a class="cell-strong" href="/app/ticket?id=${x.id}">${esc(dv(lang, x.subject))}</a><div class="muted small">${esc(x.ref)} · ${esc(t(`enum.${x.channel}`))} · ${esc(dayMonth(lang, x.created_at))}</div>`)}
+        ${td(t('inbox.customer'), esc(dv(lang, x.customer)))}
+        ${td(t('inbox.agent'), esc(dv(lang, x.agent_name) || t('inbox.unassigned')))}
+        ${td(t('inbox.priority'), statusChip(t, lang, x.priority))}
+        ${td(t('inbox.status'), statusChip(t, lang, x.status))}
+        ${td(t('common.actions'), `<div class="row-actions"><a class="btn btn-sm btn-quiet" href="/app/ticket?id=${x.id}">${esc(t('common.open'))}</a>${confirmForm(`/app/tickets/${x.id}/delete`, t, `${t('inbox.delete_q')} — ${x.ref}`)}</div>`, 'ta-end')}
+      </tr>`).join('')}</tbody>
+    </table></div>` : `<div class="empty-state">${icon('inbox', 26)}<p>${esc(t('inbox.empty'))}</p></div>`}
+  </div>`;
+  return adminShell({ t, lang, user, title: t('inbox.title'), active: '/app/inbox', content, flash, error, path });
+}
 
-  <div class="inbox">
-    <section class="card">
-      <div class="card-head"><h3>صندوق الوارد</h3><span class="muted">${num(rows.length)} تذكرة</span></div>
-      ${rows.slice(0, 14).map((t, i) => `<div class="queue-row"${i === 0 ? ' style="background:#fbfbff"' : ''}>
-        <img src="/img/${esc(t.customer_photo)}" alt="${esc(t.customer)}" />
-        <div class="who">
-          <b>${esc(t.subject)}</b>
-          <div class="meta">${esc(t.customer)} · ${esc(t.company)} · ${esc(t.ref)} · ${esc(t.channel)}</div>
+export function ticketPage({ t, lang, user, ticket, flash, error, path }) {
+  const content = `
+  <div class="card">
+    <div class="ticket-head">
+      <div>
+        <h2>${esc(dv(lang, ticket.subject))}</h2>
+        <div class="ticket-meta">
+          <span>${esc(ticket.ref)}</span>
+          <span>${esc(t('inbox.customer'))}: <b>${esc(dv(lang, ticket.customer))}</b></span>
+          <span>${esc(t('inbox.agent'))}: <b>${esc(dv(lang, ticket.agent_name) || t('inbox.unassigned'))}</b></span>
+          <span>${esc(t('inbox.channel'))}: <b>${esc(t(`enum.${ticket.channel}`))}</b></span>
+          <span>${esc(t('inbox.category'))}: <b>${esc(t(`enum.${ticket.category}`))}</b></span>
+          <span>${esc(t('inbox.created'))}: <b>${esc(date(lang, ticket.created_at))}</b></span>
         </div>
-        ${prChip(t.priority)} ${stChip(t.status)}
-        <span class="cell-muted">${esc(t.agent_name || 'بدون إسناد')}</span>
-      </div>`).join('')}
-    </section>
-
-    <aside class="card">
-      <div class="card-head"><h3>تفاصيل التذكرة</h3>${sel ? stChip(sel.status) : ''}</div>
-      ${sel ? `<div class="card-body" style="display:flex;flex-direction:column;gap:12px">
-        <div class="who-cell"><img src="/img/${esc(sel.customer_photo)}" alt="${esc(sel.customer)}" />
-          <div><b>${esc(sel.customer)}</b><span>${esc(sel.company)} · ${esc(sel.tier)}</span></div></div>
-        <div><div class="cell-strong">${esc(sel.subject)}</div>
-          <div class="cell-muted">${esc(sel.ref)} · ${esc(sel.category)} · ${esc(sel.channel)} · ${arDay(sel.created_at)} ${arShortDate(sel.created_at)}</div></div>
-        <div class="stat-line"><span>المسؤول</span><b>${esc(sel.agent_name || 'بدون إسناد')}</b></div>
-        <div class="stat-line"><span>وقت أول رد</span><b>${sel.first_response_min != null ? num(sel.first_response_min) + ' د' : 'لم يُرد بعد'}</b></div>
-        <div class="stat-line"><span>الأولوية</span><b>${esc(sel.priority)}</b></div>
-        <a class="btn btn-cta btn-block" href="/app/ticket?id=${sel.id}">افتح التذكرة</a>
-      </div>` : '<div class="card-body cell-muted">لا توجد تذاكر مطابقة.</div>'}
-    </aside>
-  </div>`;
-  return adminShell({ user, title: 'صندوق الوارد', active: '/app/inbox', content });
-}
-
-export function ticketPage({ user, t }) {
-  const content = `
-  <div class="split-2-1">
-    <section class="card">
-      <div class="card-head"><h3>${esc(t.ref)} · ${esc(t.subject)}</h3>${stChip(t.status)}</div>
-      <div class="card-body" style="display:flex;flex-direction:column;gap:10px">
-        ${t.messages.length ? t.messages.map((m) => `<div class="msg-row${m.side === 'فريق' ? ' firm' : ''}">
-          <div class="meta">${esc(m.author)} · ${m.side} · ${arShortDate(m.created_at)}</div>
-          <div class="body">${esc(m.body)}</div>
-        </div>`).join('') : '<div class="cell-muted">لا توجد رسائل محفوظة على هذه التذكرة.</div>'}
-        <form class="form-stack" method="post" action="/app/ticket/reply" style="margin-top:6px">
-          <input type="hidden" name="id" value="${t.id}" />
-          <div class="field"><label for="reply">رد جديد</label><textarea id="reply" name="body" placeholder="اكتب الرد للعميل..."></textarea></div>
-          <div style="display:flex;gap:9px"><button class="btn btn-cta" type="submit">إرسال الرد</button>
-          <button class="btn btn-outline" type="submit" name="close" value="1">إرسال وإغلاق</button></div>
-        </form>
       </div>
-    </section>
-    <aside class="card">
-      <div class="card-head"><h3>بيانات التذكرة</h3><span class="muted">${esc(t.channel)}</span></div>
-      <div class="card-body" style="display:flex;flex-direction:column;gap:10px">
-        <div class="who-cell"><img src="/img/${esc(t.customer_photo)}" alt="${esc(t.customer)}" />
-          <div><b>${esc(t.customer)}</b><span>${esc(t.company)}</span></div></div>
-        <div class="stat-line"><span>البريد</span><b>${esc(t.customer_email)}</b></div>
-        <div class="stat-line"><span>المدينة</span><b>${esc(t.city)}</b></div>
-        <div class="stat-line"><span>الباقة</span><b>${esc(t.tier)}</b></div>
-        <div class="stat-line"><span>النوع</span><b>${esc(t.category)}</b></div>
-        <div class="stat-line"><span>الأولوية</span><b>${esc(t.priority)}</b></div>
-        <div class="stat-line"><span>المسؤول</span><b>${esc(t.agent_name || 'بدون إسناد')}</b></div>
-        <div class="stat-line"><span>أول رد</span><b>${t.first_response_min != null ? num(t.first_response_min) + ' د' : '—'}</b></div>
-        <div class="stat-line"><span>تاريخ الفتح</span><b>${arShortDate(t.created_at)}</b></div>
+      <div class="row-actions">
+        ${statusChip(t, lang, ticket.priority)}${statusChip(t, lang, ticket.status)}
+        ${confirmForm(`/app/tickets/${ticket.id}/delete`, t, `${t('ticket.delete_q')} — ${ticket.ref}`)}
       </div>
-    </aside>
-  </div>`;
-  return adminShell({ user, title: `تذكرة ${t.ref}`, active: '/app/inbox', content });
-}
-
-export function slaPage({ user, rows, stats }) {
-  const content = `
-  <div class="kpi-grid">
-    ${kpiCard('التزام الاتفاقية', pct(Math.round(rows.reduce((a, r) => a + r.compliance, 0) / rows.length)), 'لكل الأولويات', 'up')}
-    ${kpiCard('تجاوزات هذا الشهر', num(rows.reduce((a, r) => a + r.breaches, 0)), 'أول رد أو حل')}
-    ${kpiCard('أسرع أولوية', '١٥ د', 'للأولوية العاجلة')}
-    ${kpiCard('أطول مدة حل', '٧٢ س', 'للأولوية المنخفضة')}
-  </div>
-  <section class="card">
-    <div class="card-head"><h3>اتفاقيات الخدمة حسب الأولوية</h3><span class="muted">تُطبَّق تلقائيًا على كل تذكرة</span></div>
-    <div class="table-wrap"><table class="data">
-      <thead><tr><th>الأولوية</th><th>وقت أول رد</th><th>وقت الحل</th><th>تجاوزات</th><th>الالتزام</th><th>الحالة</th></tr></thead>
-      <tbody>${rows.map((r) => `<tr>
-        <td>${prChip(r.priority)}</td><td>${num(r.first_response_min)} دقيقة</td><td>${num(r.resolution_hours)} ساعة</td>
-        <td>${num(r.breaches)}</td>
-        <td><div style="display:flex;align-items:center;gap:8px"><div class="progress" style="width:90px"><i style="width:${r.compliance}%"></i></div><span class="cell-strong">${r.compliance}%</span></div></td>
-        <td>${chip(r.compliance >= 95 ? 'مطابق' : 'يحتاج متابعة', r.compliance >= 95 ? 'green' : 'amber')}</td>
-      </tr>`).join('')}</tbody>
-    </table></div>
-  </section>
-  <div class="grid-2">
-    <section class="card"><div class="card-head"><h3>تذاكر اقتربت من التجاوز</h3></div>
-      ${stats.near.map((t) => `<div class="queue-row"><img src="/img/${esc(t.customer_photo)}" alt="${esc(t.customer)}" />
-        <div class="who"><b>${esc(t.subject)}</b><div class="meta">${esc(t.ref)} · ${esc(t.priority)} · ${num(t.first_response_min || 0)} د حتى الآن</div></div>
-        ${prChip(t.priority)}</div>`).join('')}
-    </section>
-    <section class="card"><div class="card-head"><h3>سياسة التصعيد</h3></div><div class="card-body">
-      <div class="stat-line"><span>تنبيه لموظف الدعم</span><b>قبل ٥٠٪ من الوقت</b></div>
-      <div class="stat-line"><span>تنبيه لقائد الفريق</span><b>قبل ٨٠٪</b></div>
-      <div class="stat-line"><span>تصعيد لمدير الدعم</span><b>عند التجاوز</b></div>
-      <div class="stat-line"><span>إشعار العميل</span><b>رسالة تأخير تلقائية</b></div>
-    </div></section>
-  </div>`;
-  return adminShell({ user, title: 'اتفاقية الخدمة', active: '/app/sla', content });
-}
-
-export function knowledgePage({ user, rows, stats, filters, opts }) {
-  const content = `
-  <div class="kpi-grid">
-    ${kpiCard('مقالات منشورة', num(stats.published), `من ${num(stats.total)} مقال`)}
-    ${kpiCard('قراءات الشهر', num(stats.views), 'قاعدة المعرفة')}
-    ${kpiCard('كان مفيدًا', num(stats.helpful), 'تقييم القراء')}
-    ${kpiCard('تذاكر اتُجنّبت', num(Math.round(stats.views * 0.11)), 'تقدير من القراءات')}
-  </div>
-  <div class="card"><div class="card-body">
-    <form class="filter-bar" method="get" action="/app/knowledge">
-      <input name="q" value="${esc(filters.q)}" placeholder="ابحث في المقالات" />
-      <select name="category"><option value="">كل الأنواع</option>${opts.categories.map((c) => `<option${filters.category === c ? ' selected' : ''}>${c}</option>`).join('')}</select>
-      <select name="status"><option value="">كل الحالات</option><option${filters.status === 'منشور' ? ' selected' : ''}>منشور</option><option${filters.status === 'مسودة' ? ' selected' : ''}>مسودة</option></select>
-      <button class="btn" type="submit">بحث</button>
-      <a class="btn btn-outline" href="/app/knowledge">إعادة ضبط</a>
+    </div>
+    <div class="thread">
+      ${ticket.messages.length ? ticket.messages.map((m) => `<div class="msg ${m.side === 'فريق' ? 'me' : 'them'}">
+        <div class="msg-head"><b>${esc(dv(lang, m.author))}</b><span>${esc(date(lang, m.created_at))}</span></div>
+        <p>${esc(dv(lang, m.body))}</p>
+      </div>`).join('') : `<div class="muted">${esc(t('common.empty'))}</div>`}
+    </div>
+    <form class="reply-form" method="post" action="/app/tickets/${ticket.id}/reply">
+      <label class="field"><span>${esc(t('ticket.reply'))}</span><textarea name="body" placeholder="${esc(t('ticket.reply_ph'))}" required></textarea></label>
+      <div class="form-actions"><button class="btn btn-primary" type="submit">${icon('send', 15)}<span>${esc(t('ticket.send'))}</span></button>
+        <a class="btn btn-quiet" href="/app/inbox">${esc(t('ticket.back'))}</a></div>
     </form>
-  </div></div>
-  <section class="card">
-    <div class="card-head"><h3>قاعدة المعرفة</h3><span class="muted">${num(rows.length)} مقال</span></div>
+  </div>
+  <div class="two-col">
+    <div class="card">
+      <div class="card-head"><h3>${esc(t('ticket.details'))}</h3></div>
+      <div class="stat-line"><span>${esc(t('ticket.first_resp'))}</span><b>${ticket.first_response_min == null ? esc(t('ticket.not_yet')) : `${num(lang, ticket.first_response_min)} ${esc(t('ticket.minutes'))}`}</b></div>
+      <div class="stat-line"><span>${esc(t('ticket.resolved'))}</span><b>${ticket.resolved_at ? esc(date(lang, ticket.resolved_at)) : esc(t('ticket.not_yet'))}</b></div>
+      <div class="stat-line"><span>${esc(t('csat.score'))}</span><b>${ticket.satisfaction ? `${num(lang, ticket.satisfaction)} / 5` : esc(t('common.none'))}</b></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h3>${esc(t('ticket.customer_file'))}</h3></div>
+      <div class="stat-line"><span>${esc(t('inbox.customer'))}</span><b>${esc(dv(lang, ticket.customer))}</b></div>
+      <div class="stat-line"><span>${esc(t('customers.company'))}</span><b>${esc(dv(lang, ticket.company))}</b></div>
+      <div class="stat-line"><span>${esc(t('customers.city'))}</span><b>${esc(dv(lang, ticket.city))}</b></div>
+      <div class="stat-line"><span>${esc(t('customers.tier'))}</span><b>${esc(t(`enum.${ticket.tier}`))}</b></div>
+    </div>
+  </div>`;
+  return adminShell({ t, lang, user, title: t('ticket.title'), active: '/app/inbox', content, flash, error, path });
+}
+
+export function customersPage({ t, lang, user, rows, path }) {
+  const content = `
+  <div class="card">
+    <div class="card-head"><h3>${esc(t('customers.title'))}</h3><span class="muted">${num(lang, rows.length)} ${esc(t('customers.count'))}</span></div>
     <div class="table-wrap"><table class="data">
-      <thead><tr><th>المرجع</th><th>العنوان</th><th>النوع</th><th>قراءات</th><th>مفيد</th><th>آخر تحديث</th><th>الحالة</th></tr></thead>
+      <thead><tr>
+        <th>${esc(t('inbox.customer'))}</th><th>${esc(t('customers.company'))}</th><th>${esc(t('customers.city'))}</th>
+        <th>${esc(t('customers.tier'))}</th><th>${esc(t('customers.tickets'))}</th><th>${esc(t('customers.since'))}</th>
+      </tr></thead>
+      <tbody>${rows.map((c) => `<tr>
+        ${td(t('inbox.customer'), `<img class="thumb-av" src="/img/${esc(c.photo)}" alt="" loading="lazy" /><span class="cell-strong">${esc(dv(lang, c.name))}</span><div class="muted small">${esc(c.email)}</div>`)}
+        ${td(t('customers.company'), esc(dv(lang, c.company)))}
+        ${td(t('customers.city'), esc(dv(lang, c.city)), 'muted')}
+        ${td(t('customers.tier'), `<span class="chip chip-neutral">${esc(t(`enum.${c.tier}`))}</span>`)}
+        ${td(t('customers.tickets'), lang === 'ar' ? `${num(lang, c.open)} ${esc(t('reports.open'))} · ${num(lang, c.total)}` : `${num(lang, c.open)} open of ${num(lang, c.total)}`)}
+        ${td(t('customers.since'), esc(date(lang, c.since)), 'muted')}
+      </tr>`).join('')}</tbody>
+    </table></div>
+  </div>`;
+  return adminShell({ t, lang, user, title: t('customers.title'), active: '/app/customers', content, path });
+}
+
+export function teamPage({ t, lang, user, rows, path }) {
+  const content = `
+  <div class="kpi-grid four">
+    ${kpi(t, 'team.count', num(lang, rows.length), '')}
+    ${kpi(t, 'team.open', num(lang, rows.reduce((a, r) => a + r.open, 0)), '')}
+    ${kpi(t, 'team.resolved', num(lang, rows.reduce((a, r) => a + r.resolved, 0)), '')}
+    ${kpi(t, 'team.csat', `${num(lang, Math.round(rows.reduce((a, r) => a + (r.csat || 0), 0) / Math.max(rows.length, 1)))}%`, '')}
+  </div>
+  <div class="card">
+    <div class="card-head"><h3>${esc(t('team.title'))}</h3><span class="muted">${esc(t('team.status'))}</span></div>
+    <div class="table-wrap"><table class="data">
+      <thead><tr>
+        <th>${esc(t('admin.tbl_name'))}</th><th>${esc(t('team.role'))}</th><th>${esc(t('team.team'))}</th>
+        <th>${esc(t('team.open'))}</th><th>${esc(t('team.resolved'))}</th><th>${esc(t('team.csat'))}</th>
+        <th>${esc(t('team.capacity'))}</th><th>${esc(t('team.status'))}</th>
+      </tr></thead>
       <tbody>${rows.map((a) => `<tr>
-        <td class="cell-muted">${esc(a.ref)}</td>
-        <td class="cell-strong">${esc(a.title)}</td>
-        <td>${chip(a.category, 'navy')}</td>
-        <td>${num(a.views)}</td><td>${num(a.helpful)}</td>
-        <td class="cell-muted">${arShortDate(a.updated_at)}</td>
-        <td>${chip(a.status, a.status === 'منشور' ? 'green' : 'grey')}</td>
+        ${td(t('admin.tbl_name'), `<img class="thumb-av" src="/img/${esc(a.photo)}" alt="" loading="lazy" /><span class="cell-strong">${esc(dv(lang, a.name))}</span>`)}
+        ${td(t('team.role'), esc(dv(lang, a.role)))}
+        ${td(t('team.team'), esc(dv(lang, a.team)), 'muted')}
+        ${td(t('team.open'), num(lang, a.open))}
+        ${td(t('team.resolved'), num(lang, a.resolved))}
+        ${td(t('team.csat'), a.csat ? `${num1(lang, a.csat)} / 5` : '—')}
+        ${td(t('team.capacity'), num(lang, a.capacity), 'muted')}
+        ${td(t('team.status'), statusChip(t, lang, a.status))}
       </tr>`).join('')}</tbody>
     </table></div>
-  </section>`;
-  return adminShell({ user, title: 'قاعدة المعرفة', active: '/app/knowledge', content });
-}
-
-export function macrosPage({ user, rows }) {
-  const content = `
-  <div class="kpi-grid three">
-    ${kpiCard('ردود جاهزة', num(rows.length), 'معتمدة من الفريق')}
-    ${kpiCard('مرات الاستخدام', num(rows.reduce((a, r) => a + r.uses, 0)), 'آخر ٣٠ يومًا')}
-    ${kpiCard('الأكثر استخدامًا', esc(rows[0].title), `${num(rows[0].uses)} مرة`)}
-  </div>
-  <div class="grid-2">
-    ${rows.map((m) => `<section class="card">
-      <div class="card-head"><h3>${esc(m.title)}</h3>${chip(m.category, 'navy')}</div>
-      <div class="card-body"><div class="msg-row"><div class="body">${esc(m.body)}</div></div>
-        <div class="stat-line" style="margin-top:8px"><span>${esc(m.owner)}</span><b>${num(m.uses)} استخدام</b></div></div>
-    </section>`).join('')}
   </div>`;
-  return adminShell({ user, title: 'الردود الجاهزة', active: '/app/macros', content });
+  return adminShell({ t, lang, user, title: t('team.title'), active: '/app/team', content, path });
 }
 
-export function automationPage({ user, rows }) {
+export function slaPage({ t, lang, user, rows, path }) {
   const content = `
-  <div class="kpi-grid three">
-    ${kpiCard('قواعد مفعّلة', num(rows.filter((r) => r.status === 'مفعّل').length), `من ${num(rows.length)} قاعدة`)}
-    ${kpiCard('مرات التشغيل', num(rows.reduce((a, r) => a + r.runs, 0)), 'منذ الإعداد')}
-    ${kpiCard('أتمتة التوزيع', pct(86), 'تذاكر أُسندت آليًا', 'up')}
-  </div>
-  <section class="card">
-    <div class="card-head"><h3>قواعد الأتمتة</h3><span class="muted">تُنفَّذ على كل تذكرة جديدة</span></div>
+  <div class="card">
+    <div class="card-head"><h3>${esc(t('sla.title'))}</h3><span class="muted">${esc(t('sla.note'))}</span></div>
     <div class="table-wrap"><table class="data">
-      <thead><tr><th>القاعدة</th><th>الشرط</th><th>الإجراء</th><th>مرات التشغيل</th><th>آخر تشغيل</th><th>الحالة</th></tr></thead>
-      <tbody>${rows.map((r) => `<tr>
-        <td class="cell-strong">${esc(r.name)}</td>
-        <td class="cell-muted">${esc(r.trigger_text)}</td>
-        <td>${esc(r.action_text)}</td>
-        <td>${num(r.runs)}</td>
-        <td class="cell-muted">${arShortDate(r.last_run)}</td>
-        <td>${chip(r.status, r.status === 'مفعّل' ? 'green' : 'grey')}</td>
+      <thead><tr>
+        <th>${esc(t('sla.priority'))}</th><th>${esc(t('sla.first'))}</th><th>${esc(t('sla.resolution'))}</th>
+        <th>${esc(t('sla.breaches'))}</th><th>${esc(t('sla.compliance'))}</th>
+      </tr></thead>
+      <tbody>${rows.map((s) => `<tr>
+        ${td(t('sla.priority'), statusChip(t, lang, s.priority))}
+        ${td(t('sla.first'), num(lang, s.first_response_min))}
+        ${td(t('sla.resolution'), num(lang, s.resolution_hours))}
+        ${td(t('sla.breaches'), num(lang, s.breaches), 'muted')}
+        ${td(t('sla.compliance'), `${num1(lang, s.compliance)}%`)}
       </tr>`).join('')}</tbody>
     </table></div>
-  </section>`;
-  return adminShell({ user, title: 'الأتمتة', active: '/app/automation', content });
+  </div>`;
+  return adminShell({ t, lang, user, title: t('sla.title'), active: '/app/sla', content, path });
 }
 
-export function csatPage({ user, data, rows }) {
+export function knowledgePage({ t, lang, user, rows, stats, opts, filters, path }) {
   const content = `
-  <div class="kpi-grid three">
-    ${kpiCard('رضا العملاء', pct(data.pct), `${num(data.good)} من ${num(data.total)} تقييم`, 'up')}
-    ${kpiCard('متوسط التقييم', `${data.avg} / 5`, 'استبيان بعد الحل')}
-    ${kpiCard('ردود الاستبيان', num(data.total), 'آخر ٣٠ يومًا')}
+  <div class="kpi-grid four">
+    ${kpi(t, 'kb.count', num(lang, stats.total), '')}
+    ${kpi(t, 'kb.status', num(lang, stats.published), '')}
+    ${kpi(t, 'kb.views', num(lang, stats.views), '')}
+    ${kpi(t, 'kb.helpful', num(lang, stats.helpful), '')}
   </div>
-  <div class="split-2-1">
-    <section class="card">
-      <div class="card-head"><h3>آخر تقييمات العملاء</h3><span class="muted">${num(data.total)} تقييم</span></div>
-      <div class="table-wrap"><table class="data">
-        <thead><tr><th>التذكرة</th><th>العميل</th><th>الموظف</th><th>التقييم</th><th>تعليق</th><th>التاريخ</th></tr></thead>
+  <div class="card">
+    <div class="card-head"><h3>${esc(t('kb.filter'))}</h3><span class="muted">${num(lang, rows.length)} ${esc(t('kb.count'))}</span></div>
+    <form class="filter-bar" method="get" action="/app/knowledge">
+      <input name="q" value="${esc(filters.q)}" placeholder="${esc(t('kb.search_ph'))}" />
+      <select name="category"><option value="">${esc(t('kb.all_cats'))}</option>${opts.categories.map((c) => `<option value="${esc(c)}"${filters.category === c ? ' selected' : ''}>${esc(t(`enum.${c}`))}</option>`).join('')}</select>
+      <select name="status"><option value="">${esc(t('kb.all_status'))}</option>${['منشور', 'مسودة'].map((c) => `<option value="${esc(c)}"${filters.status === c ? ' selected' : ''}>${esc(t(`enum.${c}`))}</option>`).join('')}</select>
+      <button class="btn btn-sm" type="submit">${esc(t('common.apply'))}</button>
+      <a class="btn btn-sm btn-quiet" href="/app/knowledge">${esc(t('common.reset'))}</a>
+    </form>
+    <div class="table-wrap"><table class="data">
+      <thead><tr>
+        <th>${esc(t('kb.title'))}</th><th>${esc(t('macros.category'))}</th><th>${esc(t('kb.views'))}</th>
+        <th>${esc(t('kb.helpful'))}</th><th>${esc(t('kb.updated'))}</th><th>${esc(t('kb.status'))}</th>
+      </tr></thead>
+      <tbody>${rows.map((a) => `<tr>
+        ${td(t('kb.title'), `<span class="cell-strong">${esc(dv(lang, a.title))}</span><div class="muted small">${esc(a.ref)}</div>`)}
+        ${td(t('macros.category'), esc(t(`enum.${a.category}`)))}
+        ${td(t('kb.views'), num(lang, a.views))}
+        ${td(t('kb.helpful'), num(lang, a.helpful), 'muted')}
+        ${td(t('kb.updated'), esc(dayMonth(lang, a.updated_at)), 'muted')}
+        ${td(t('kb.status'), statusChip(t, lang, a.status))}
+      </tr>`).join('')}</tbody>
+    </table></div>
+  </div>`;
+  return adminShell({ t, lang, user, title: t('kb.title'), active: '/app/knowledge', content, path });
+}
+
+export function macrosPage({ t, lang, user, rows, path }) {
+  const content = `
+  <div class="card">
+    <div class="card-head"><h3>${esc(t('macros.title'))}</h3><span class="muted">${num(lang, rows.length)} ${esc(t('macros.count'))}</span></div>
+    <div class="table-wrap"><table class="data">
+      <thead><tr>
+        <th>${esc(t('macros.title'))}</th><th>${esc(t('macros.category'))}</th><th>${esc(t('macros.uses'))}</th><th>${esc(t('macros.owner'))}</th>
+      </tr></thead>
+      <tbody>${rows.map((m) => `<tr>
+        ${td(t('macros.title'), `<span class="cell-strong">${esc(dv(lang, m.title))}</span><div class="muted small">${esc(dv(lang, m.body))}</div>`)}
+        ${td(t('macros.category'), esc(t(`enum.${m.category}`)))}
+        ${td(t('macros.uses'), num(lang, m.uses))}
+        ${td(t('macros.owner'), esc(dv(lang, m.owner)), 'muted')}
+      </tr>`).join('')}</tbody>
+    </table></div>
+  </div>`;
+  return adminShell({ t, lang, user, title: t('macros.title'), active: '/app/macros', content, path });
+}
+
+export function automationPage({ t, lang, user, rows, path }) {
+  const content = `
+  <div class="card">
+    <div class="card-head"><h3>${esc(t('auto.title'))}</h3><span class="muted">${num(lang, rows.length)} ${esc(t('auto.count'))}</span></div>
+    <div class="table-wrap"><table class="data">
+      <thead><tr>
+        <th>${esc(t('auto.title'))}</th><th>${esc(t('auto.trigger'))}</th><th>${esc(t('auto.action'))}</th>
+        <th>${esc(t('auto.runs'))}</th><th>${esc(t('auto.status'))}</th><th>${esc(t('auto.last'))}</th>
+      </tr></thead>
+      <tbody>${rows.map((a) => `<tr>
+        ${td(t('auto.title'), `<span class="cell-strong">${esc(dv(lang, a.name))}</span>`)}
+        ${td(t('auto.trigger'), esc(dv(lang, a.trigger_text)), 'muted')}
+        ${td(t('auto.action'), esc(dv(lang, a.action_text)), 'muted')}
+        ${td(t('auto.runs'), num(lang, a.runs))}
+        ${td(t('auto.status'), statusChip(t, lang, a.status))}
+        ${td(t('auto.last'), esc(dayMonth(lang, a.last_run)), 'muted')}
+      </tr>`).join('')}</tbody>
+    </table></div>
+  </div>`;
+  return adminShell({ t, lang, user, title: t('auto.title'), active: '/app/automation', content, path });
+}
+
+export function csatPage({ t, lang, user, data, rows, path }) {
+  const max = Math.max(...data.dist.map((d) => d.n), 1);
+  const content = `
+  <div class="kpi-grid four">
+    ${kpi(t, 'csat.avg', `${num1(lang, data.avg)} / 5`, '')}
+    ${kpi(t, 'csat.pct', `${num(lang, data.pct)}%`, '')}
+    ${kpi(t, 'csat.total', num(lang, data.total), '')}
+    ${kpi(t, 'dash.kpi_csat', `${num(lang, data.pct)}%`, 'dash.kpi_csat_hint')}
+  </div>
+  <div class="two-col">
+    <div class="card">
+      <div class="card-head"><h3>${esc(t('csat.dist'))}</h3></div>
+      ${data.dist.map((d) => `<div class="stat-line"><span>${num(lang, d.score)} / 5</span><b>${num(lang, d.n)}</b></div>
+        <div class="progress"><i style="width:${Math.round((d.n / max) * 100)}%"></i></div>`).join('')}
+    </div>
+    <div class="card">
+      <div class="card-head"><h3>${esc(t('csat.recent'))}</h3></div>
+      <div class="table-wrap"><table class="data compact">
+        <thead><tr><th>${esc(t('csat.ticket'))}</th><th>${esc(t('csat.score'))}</th><th>${esc(t('inbox.customer'))}</th></tr></thead>
         <tbody>${rows.map((r) => `<tr>
-          <td class="cell-muted">${esc(r.ref)}</td>
-          <td class="cell-strong">${esc(r.customer)}</td>
-          <td>${esc(r.agent_name || '—')}</td>
-          <td>${chip(`${r.score} / 5`, r.score >= 4 ? 'green' : r.score === 3 ? 'amber' : 'red')}</td>
-          <td class="cell-muted">${esc(r.comment)}</td>
-          <td class="cell-muted">${arShortDate(r.day)}</td>
+          ${td(t('csat.ticket'), `<span class="cell-strong">${esc(r.ref)}</span><div class="muted small">${esc(dv(lang, r.subject))}</div>`)}
+          ${td(t('csat.score'), `${num(lang, r.score)} / 5`)}
+          ${td(t('inbox.customer'), esc(dv(lang, r.customer)), 'muted')}
         </tr>`).join('')}</tbody>
       </table></div>
-    </section>
-    <aside class="card">
-      <div class="card-head"><h3>توزيع التقييمات</h3></div>
-      <div class="card-body">
-        ${data.dist.map((d) => `<div class="stat-line"><span>${d.score} نجوم</span><b>${num(d.n)}</b></div>`).join('')}
-        <div class="m-note" style="margin-top:10px">التقييم يُرسل تلقائيًا عند إغلاق التذكرة، والهدف ${pct(95)}.</div>
-      </div>
-    </aside>
+    </div>
   </div>`;
-  return adminShell({ user, title: 'رضا العملاء', active: '/app/csat', content });
+  return adminShell({ t, lang, user, title: t('csat.title'), active: '/app/csat', content, path });
 }
 
-export function teamPage({ user, rows }) {
+export function reportsPage({ t, lang, user, data, path }) {
+  const maxMonth = Math.max(...data.monthly.map((m) => m.created), 1);
+  const maxChan = Math.max(...data.perChannel.map((c) => c.n), 1);
   const content = `
-  <div class="kpi-grid">
-    ${kpiCard('موظفو الدعم', num(rows.length), `${num(rows.filter((r) => r.status === 'متاح').length)} متاح الآن`)}
-    ${kpiCard('تذاكر مفتوحة', num(rows.reduce((a, r) => a + r.open, 0)), 'موزعة على الفريق')}
-    ${kpiCard('تذاكر مغلقة', num(rows.reduce((a, r) => a + r.resolved, 0)), 'إجمالي')}
-    ${kpiCard('أعلى تقييم', `${Math.max(...rows.map((r) => r.csat || 0))} / 5`, 'رضا العملاء')}
+  <div class="card">
+    <div class="card-head"><h3>${esc(t('reports.monthly'))}</h3></div>
+    <div class="chart months" style="height:230px" role="img">
+      ${data.monthly.slice().reverse().map((m) => `<div class="col">
+        <div class="val">${num(lang, m.created)}</div>
+        <div class="bar-pair">
+          <div class="bar alt" style="height:${Math.max(6, Math.round((m.created / maxMonth) * 100))}%"></div>
+          <div class="bar" style="height:${Math.max(6, Math.round((m.resolved / maxMonth) * 100))}%"></div>
+        </div>
+        <div class="col-x">${esc(monthLabel(lang, m.m))}</div></div>`).join('')}
+    </div>
+    <div class="legend"><span><i class="dot rev"></i>${esc(t('reports.created'))}</span><span><i class="dot exp"></i>${esc(t('reports.resolved'))}</span></div>
   </div>
-  <div class="grid-3">
-    ${rows.map((a) => `<div class="person-card">
-      <img src="/img/${esc(a.photo)}" alt="${esc(a.name)}" />
-      <div style="flex:1">
-        <h3>${esc(a.name)}</h3>
-        <div style="font-size:12px;color:#5f6785">${esc(a.role)} · ${esc(a.team)}</div>
-        <div class="person-stats"><span>${num(a.open)} مفتوحة</span><span>${num(a.resolved)} مغلقة</span><span>${a.csat ? a.csat + ' / 5' : '—'}</span></div>
-        <div class="progress" style="margin-top:8px"><i style="width:${Math.min(100, Math.round((a.open / a.capacity) * 100))}%"></i></div>
-        <div style="font-size:11.5px;color:#5f6785;margin-top:4px">حمل العمل ${num(a.open)} من ${num(a.capacity)} · ${esc(a.status)}</div>
-      </div>
-    </div>`).join('')}
+  <div class="two-col">
+    <div class="card">
+      <div class="card-head"><h3>${esc(t('reports.channels'))}</h3></div>
+      ${data.perChannel.map((c) => `<div class="stat-line"><span>${esc(t(`enum.${c.channel}`))}</span><b>${num(lang, c.n)}</b></div>
+        <div class="progress"><i style="width:${Math.round((c.n / maxChan) * 100)}%"></i></div>`).join('')}
+    </div>
+    <div class="card">
+      <div class="card-head"><h3>${esc(t('reports.priority'))}</h3></div>
+      ${data.perPriority.map((p) => `<div class="stat-line"><span>${esc(dv(lang, p.priority))}</span><span class="muted">${num(lang, p.open)} ${esc(t('reports.open'))}</span><b>${num(lang, p.n)}</b></div>`).join('')}
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-head"><h3>${esc(t('reports.agents'))}</h3></div>
+    <div class="table-wrap"><table class="data">
+      <thead><tr><th>${esc(t('admin.tbl_name'))}</th><th>${esc(t('reports.total'))}</th><th>${esc(t('reports.resolved'))}</th><th>${esc(t('reports.first'))}</th></tr></thead>
+      <tbody>${data.perAgent.map((a) => `<tr>
+        ${td(t('admin.tbl_name'), `<img class="thumb-av" src="/img/${esc(a.photo)}" alt="" loading="lazy" /><span class="cell-strong">${esc(dv(lang, a.name))}</span>`)}
+        ${td(t('reports.total'), num(lang, a.total))}
+        ${td(t('reports.resolved'), num(lang, a.resolved))}
+        ${td(t('reports.first'), a.fr ? `${num(lang, Math.round(a.fr))} ${esc(t('ticket.minutes'))}` : '—', 'muted')}
+      </tr>`).join('')}</tbody>
+    </table></div>
   </div>`;
-  return adminShell({ user, title: 'الفريق', active: '/app/team', content });
+  return adminShell({ t, lang, user, title: t('reports.title'), active: '/app/reports', content, path });
 }
 
-export function reportsPage({ user, data }) {
-  const maxAgent = Math.max(...data.perAgent.map((a) => a.total), 1);
+export function adminPage({ t, lang, user, accounts, settings, flash, error, path }) {
   const content = `
-  <div class="kpi-grid">
-    ${kpiCard('تذاكر هذا الشهر', num(data.monthly[0].created), 'مقارنة بالشهر السابق', 'up')}
-    ${kpiCard('محلولة', num(data.monthly[0].resolved), 'داخل الشهر')}
-    ${kpiCard('أول رد', `${num(data.kpis.first_response)} د`, 'متوسط')}
-    ${kpiCard('رضا', pct(data.kpis.csat), 'استبيان الإغلاق')}
-  </div>
-  <div class="split-2-1">
-    <section class="card">
-      <div class="card-head"><h3>أداء الموظفين</h3><span class="muted">هذا الشهر</span></div>
-      <div class="card-body agent-bars">
-        ${data.perAgent.map((a, i) => `<div class="agent-bar">
-          <span class="nm">${esc(a.name)}</span>
-          <span class="track"><i class="fill${i % 2 ? ' alt' : ''}" style="width:${Math.round((a.total / maxAgent) * 100)}%"></i></span>
-          <span class="vl">${num(a.total)} تذكرة</span>
-          <span class="dl">${a.fr ? num(a.fr) + ' د' : '—'}</span>
-        </div>`).join('')}
-      </div>
-    </section>
-    <aside class="card">
-      <div class="card-head"><h3>حسب القناة</h3></div>
-      <div class="card-body">
-        ${data.perChannel.map((c) => `<div class="stat-line"><span>${esc(c.channel)}</span><b>${num(c.n)}</b></div>`).join('')}
-      </div>
-    </aside>
-  </div>
-  <div class="grid-2">
-    <section class="card"><div class="card-head"><h3>حسب الأولوية</h3></div>
-      <div class="table-wrap"><table class="data"><thead><tr><th>الأولوية</th><th>الإجمالي</th><th>مفتوح الآن</th></tr></thead>
-      <tbody>${data.perPriority.map((p) => `<tr><td>${prChip(p.priority)}</td><td>${num(p.n)}</td><td>${num(p.open)}</td></tr>`).join('')}</tbody></table></div>
-    </section>
-    <section class="card"><div class="card-head"><h3>شهريًا</h3></div>
-      <div class="table-wrap"><table class="data"><thead><tr><th>الشهر</th><th>جديدة</th><th>محلولة</th></tr></thead>
-      <tbody>${data.monthly.map((m) => `<tr><td class="cell-strong">${esc(m.m)}</td><td>${num(m.created)}</td><td>${num(m.resolved)}</td></tr>`).join('')}</tbody></table></div>
-    </section>
-  </div>`;
-  return adminShell({ user, title: 'التقارير', active: '/app/reports', content });
-}
-
-export function adminPage({ user, settings, accounts, flash, error }) {
-  const get = (k) => (settings.find((s) => s.key === k) || {}).value || '';
-  const content = `
-  <div class="grid-2">
-    <section class="card">
-      <div class="card-head"><h3>إعدادات المنصة</h3><span class="muted">تظهر في الصفحة العامة</span></div>
-      <div class="card-body">
-        <form class="form-grid" method="post" action="/app/admin">
-          <label class="field full"><span>اسم المنصة</span><input name="brand_name" value="${esc(get('brand_name'))}" /></label>
-          <label class="field"><span>هاتف الدعم</span><input name="support_phone" value="${esc(get('support_phone'))}" /></label>
-          <label class="field"><span>بريد الدعم</span><input name="support_email" value="${esc(get('support_email'))}" /></label>
-          <label class="field"><span>ساعات العمل</span><input name="work_hours" value="${esc(get('work_hours'))}" /></label>
-          <label class="field"><span>هدف رضا العملاء ٪</span><input name="csat_target" value="${esc(get('csat_target'))}" /></label>
-          <button class="btn btn-cta" type="submit">حفظ الإعدادات</button>
-        </form>
-      </div>
-    </section>
-    <section class="card">
-      <div class="card-head"><h3>مستخدمو النظام</h3><span class="muted">${num(accounts.length)} حساب</span></div>
+  <div class="two-col">
+    <div class="card">
+      <div class="card-head"><h3>${esc(t('admin.settings'))}</h3></div>
+      <form class="form-stack" method="post" action="/app/admin">
+        <label class="field"><span>${esc(t('admin.brand'))}</span><input name="brand_name" value="${esc(dv(lang, settings.brand_name || ''))}" /></label>
+        <label class="field"><span>${esc(t('admin.support_email'))}</span><input name="support_email" value="${esc(settings.support_email || '')}" /></label>
+        <label class="field"><span>${esc(t('admin.support_phone'))}</span><input name="support_phone" value="${esc(settings.support_phone || '')}" /></label>
+        <button class="btn btn-primary" type="submit">${esc(t('common.save'))}</button>
+      </form>
+    </div>
+    <div class="card">
+      <div class="card-head"><h3>${esc(t('admin.accounts'))}</h3><span class="muted">${num(lang, accounts.length)} ${esc(t('admin.accounts_hint'))}</span></div>
       <div class="table-wrap"><table class="data">
-        <thead><tr><th>الاسم</th><th>البريد</th><th>الدور</th></tr></thead>
+        <thead><tr><th>${esc(t('admin.tbl_name'))}</th><th>${esc(t('admin.tbl_email'))}</th><th>${esc(t('admin.tbl_role'))}</th></tr></thead>
         <tbody>${accounts.map((a) => `<tr>
-          <td class="cell-strong">${esc(a.name)}</td><td class="cell-muted">${esc(a.email)}</td>
-          <td>${chip(a.role === 'admin' ? 'مدير' : a.role === 'agent' ? 'موظف دعم' : 'عميل', a.role === 'admin' ? 'navy' : 'grey')}</td>
+          ${td(t('admin.tbl_name'), `<span class="cell-strong">${esc(dv(lang, a.name))}</span>${a.id === user.id ? `<span class="chip chip-neutral">${esc(t('common.you'))}</span>` : ''}`)}
+          ${td(t('admin.tbl_email'), esc(a.email), 'muted')}
+          ${td(t('admin.tbl_role'), `<span class="chip chip-neutral">${esc(t(`admin.role_${a.role}`))}</span>`)}
         </tr>`).join('')}</tbody>
       </table></div>
-    </section>
+    </div>
+  </div>
+
+  <details class="form-card"${error ? ' open' : ''}>
+    <summary>${icon('plus', 16)}<span>${esc(t('admin.add'))}</span></summary>
+    <form class="form-grid" method="post" action="/app/admin/users">
+      <label class="field"><span>${esc(t('admin.name'))}</span><input name="name" required /></label>
+      <label class="field"><span>${esc(t('admin.email'))}</span><input name="email" type="email" required placeholder="name@daamcloud.app" /></label>
+      <label class="field"><span>${esc(t('admin.password'))}</span><input name="password" type="password" required minlength="8" placeholder="${esc(t('admin.password_hint'))}" /></label>
+      <label class="field"><span>${esc(t('admin.role'))}</span>
+        <select name="role">
+          <option value="admin">${esc(t('admin.role_admin'))}</option>
+          <option value="agent">${esc(t('admin.role_agent'))}</option>
+          <option value="client">${esc(t('admin.role_client'))}</option>
+        </select>
+      </label>
+      <label class="field"><span>${esc(t('admin.job'))}</span><input name="job_title" /></label>
+      <div class="form-actions"><button class="btn btn-primary" type="submit">${icon('plus', 15)}<span>${esc(t('admin.add'))}</span></button></div>
+    </form>
+  </details>
+
+  <div class="card">
+    <div class="card-head"><h3>${esc(t('admin.accounts'))}</h3><span class="muted">${esc(t('admin.tbl_actions'))}</span></div>
+    <div class="table-wrap"><table class="data">
+      <thead><tr>
+        <th>${esc(t('admin.tbl_name'))}</th><th>${esc(t('admin.tbl_email'))}</th><th>${esc(t('admin.tbl_role'))}</th>
+        <th>${esc(t('admin.tbl_job'))}</th><th class="ta-end">${esc(t('admin.tbl_actions'))}</th>
+      </tr></thead>
+      <tbody>${accounts.map((a) => `<tr>
+        ${td(t('admin.tbl_name'), `<span class="cell-strong">${esc(dv(lang, a.name))}</span>`)}
+        ${td(t('admin.tbl_email'), esc(a.email), 'muted')}
+        ${td(t('admin.tbl_role'), `<span class="chip chip-neutral">${esc(t(`admin.role_${a.role}`))}</span>`)}
+        ${td(t('admin.tbl_job'), esc(dv(lang, a.job_title)), 'muted')}
+        ${td(t('common.actions'), a.id === user.id ? '<span class="muted small">—</span>' : confirmForm(`/app/admin/users/${a.id}/delete`, t, `${t('admin.delete_q')} — ${a.email}`), 'ta-end')}
+      </tr>`).join('')}</tbody>
+    </table></div>
   </div>`;
-  return adminShell({ user, title: 'الإدارة', active: '/app/admin', content, flash, error });
+  return adminShell({ t, lang, user, title: t('admin.title'), active: '/app/admin', content, flash, error, path });
 }

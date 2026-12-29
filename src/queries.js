@@ -175,3 +175,86 @@ export function clientPayload(customerId) {
   };
   return { mine, stats, articles: featuredArticles(3) };
 }
+
+// ---- round two additions ------------------------------------------------
+import { run as _run } from './db.js';
+
+export function customerRows() {
+  return all(`SELECT c.*, (SELECT count(*) FROM tickets t WHERE t.customer_id = c.id) AS total,
+      (SELECT count(*) FROM tickets t WHERE t.customer_id = c.id AND t.status IN ('مفتوح','قيد الرد','بانتظار العميل')) AS open
+    FROM customers c ORDER BY c.id`);
+}
+
+export function settingsMap() {
+  const out = {};
+  for (const r of all('SELECT * FROM settings')) out[r.key] = r.value;
+  return out;
+}
+
+export function userList() {
+  return all('SELECT * FROM users ORDER BY id');
+}
+
+export function userByEmail(email) {
+  return one('SELECT * FROM users WHERE lower(email) = lower(?)', email);
+}
+
+export function countAdmins() {
+  return one("SELECT count(*) AS n FROM users WHERE role = 'admin'").n;
+}
+
+export function createUser(u) {
+  return _run(`INSERT INTO users (name, email, password_hash, role, job_title, phone, photo, agent_id, customer_id)
+    VALUES (?,?,?,?,?,?,?,?,?)`, u.name, u.email, u.password_hash, u.role, u.job_title || '',
+  u.phone || '', u.photo || '/img/tm-1.jpg', null, null);
+}
+
+export function deleteUser(id) {
+  _run('DELETE FROM users WHERE id = ?', id);
+}
+
+export function createTicket(t) {
+  const n = one('SELECT coalesce(max(id),0) AS m FROM tickets').m;
+  const res = _run(`INSERT INTO tickets (ref, subject, customer_id, agent_id, channel, priority, status, category, created_at, first_response_min, resolved_at, satisfaction, photo)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+  `HD-${2500 + n + 1}`, t.subject, Number(t.customer_id), t.agent_id ? Number(t.agent_id) : null,
+  t.channel, t.priority, 'مفتوح', t.category, new Date().toISOString().slice(0, 19).replace('T', ' '),
+  null, null, null, 'cat-login.jpg');
+  return res.lastInsertRowid;
+}
+
+export function deleteTicket(id) {
+  db.exec('BEGIN');
+  try {
+    _run('DELETE FROM csat WHERE ticket_id = ?', id);
+    _run('DELETE FROM messages WHERE ticket_id = ?', id);
+    _run('DELETE FROM tickets WHERE id = ?', id);
+    db.exec('COMMIT');
+  } catch (e) {
+    db.exec('ROLLBACK');
+    throw e;
+  }
+}
+
+export function createMessage(ticketId, side, author, body) {
+  return _run('INSERT INTO messages (ticket_id, side, author, body, created_at) VALUES (?,?,?,?,?)',
+    ticketId, side, author, body, new Date().toISOString().slice(0, 19).replace('T', ' '));
+}
+
+export function customerById(id) {
+  return one('SELECT * FROM customers WHERE id = ?', id);
+}
+
+export function customerOpenTickets(id) {
+  return one("SELECT count(*) AS n FROM tickets WHERE customer_id = ? AND status IN ('مفتوح','قيد الرد','بانتظار العميل')", id).n;
+}
+
+export function agentsAll() {
+  return all('SELECT * FROM agents ORDER BY id');
+}
+
+export function prioritySplit() {
+  return all(`SELECT priority, count(*) AS n,
+      sum(CASE WHEN status IN ('مفتوح','قيد الرد') THEN 1 ELSE 0 END) AS open
+    FROM tickets GROUP BY priority`);
+}

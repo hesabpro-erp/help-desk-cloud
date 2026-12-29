@@ -1,117 +1,99 @@
-import { esc, icon, publicNav, publicFooter, doc, BRAND } from './layout.js';
-import { num, pct } from '../format.js';
+import { doc, publicNav, publicFooter, esc, icon } from './layout.js';
+import { num, num1, dayMonth } from '../format.js';
+import { dv } from '../i18n.js';
 
-const CATS = [
-  { title: 'مشكلة دخول', sub: 'عاجلة', photo: 'cat-login.jpg', meta: 'متوسط الحل ٤٢ دقيقة' },
-  { title: 'استفسار دفع', sub: 'قيد الرد', photo: 'cat-payment.jpg', meta: 'متوسط الحل ٥٨ دقيقة' },
-  { title: 'خطأ بالتطبيق', sub: 'للمطورين', photo: 'cat-app.jpg', meta: 'متوسط الحل ٣ ساعات' },
-  { title: 'مقالات المساعدة', sub: 'قاعدة المعرفة', photo: 'cat-kb.jpg', meta: 'قراءة مباشرة بدون تذكرة' },
-];
+function volumeChart(lang, t, series) {
+  const max = Math.max(...series.map((s) => s.created), 1);
+  const first = series[0];
+  const mid = series[Math.floor(series.length / 2)];
+  const last = series[series.length - 1];
+  return `<div class="mini-chart" role="img" aria-label="${esc(t('land.chart_note'))}">
+    ${series.map((s) => `<span style="height:${Math.max(10, Math.round((s.created / max) * 100))}%" title="${esc(dayMonth(lang, s.day))} · ${num(lang, s.created)}"></span>`).join('')}
+  </div>
+  <div class="mini-axis"><span>${esc(dayMonth(lang, first.day))}</span><span>${esc(dayMonth(lang, mid.day))}</span><span>${esc(dayMonth(lang, last.day))}</span></div>
+  <div class="mini-legend"><span class="sw"></span>${esc(t('dash.series_created'))}</div>`;
+}
 
-export function landingPage({ kpis, series, articles, team }) {
-  const max = Math.max(...series.map((d) => d.created), 1);
-  const bars = series.map((d, i) => `<span class="${i % 2 ? 'alt' : ''}" style="height:${Math.max(10, Math.round((d.created / max) * 100))}%" title="${d.created}"></span>`).join('');
-
-  const plans = [
-    { name: 'فريق صغير', price: 990, items: ['٣ مستخدمين', 'صندوق تذاكر موحّد', 'قاعدة معرفة ٥٠ مقال', 'تقارير أساسية'] },
-    { name: 'فريق نمو', price: 2400, items: ['١٠ مستخدمين', 'اتفاقيات خدمة وأتمتة', 'ردود جاهزة غير محدودة', 'تقارير ورضا العملاء'], hi: true },
-    { name: 'مؤسسي', price: 5600, items: ['مستخدمين غير محدود', 'فروع متعددة', 'تكامل واتساب وبريد', 'مدير حساب مخصص'] },
-  ];
-
-  const body = `${publicNav({ active: 'الرئيسية' })}
-<section class="hero">
-  <div class="hero-inner">
-    <div>
-      <h1>دعم أسرع وعملاء أسعد</h1>
-      <p>نظام سهل وسريع على الكمبيوتر والموبايل، بالعربي والإنجليزي. صندوق واحد لكل التذاكر، اتفاقيات خدمة واضحة، وقاعدة معرفة تجيب قبل ما العميل يسأل.</p>
-      <div class="hero-actions">
-        <a class="btn btn-cta" href="/login">جرّب دلوقتي</a>
-        <a class="btn btn-ghost" href="#tickets">شاهد العرض</a>
-      </div>
-    </div>
-    <div class="hero-visual">
-      <div class="hero-card">
-        <div class="mini-grid">
-          <div class="mini-kpi"><div class="v">${num(kpis.open)}</div><div class="l">تذكرة مفتوحة</div></div>
-          <div class="mini-kpi"><div class="v">${num(kpis.first_response)} د</div><div class="l">وقت أول رد</div></div>
-          <div class="mini-kpi"><div class="v">${pct(kpis.csat)}</div><div class="l">رضا العملاء</div></div>
+export function landingPage({ t, lang, kpis, series, featured, settings }) {
+  const body = `${publicNav({ t, lang, path: '/' })}
+<main>
+  <section class="hero">
+    <div class="hero-grid">
+      <div class="hero-copy">
+        <span class="eyebrow">${icon('chat', 15)}${esc(t('land.eyebrow'))}</span>
+        <h1>${esc(t('land.h1'))}</h1>
+        <p class="lead">${esc(t('land.lead'))}</p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="/login">${esc(t('land.cta_login'))}</a>
+          <a class="btn btn-outline" href="#features">${esc(t('land.cta_tour'))}</a>
         </div>
-        <div class="aq-bars">${bars}</div>
+        <div class="hero-stats">
+          <div><b>${num(lang, kpis.open)}</b><span>${esc(t('land.kpi_open'))}</span></div>
+          <div><b>${num(lang, kpis.first_response)}</b><span>${esc(t('land.kpi_first'))}</span></div>
+          <div><b>${num(lang, kpis.csat)}%</b><span>${esc(t('land.kpi_csat'))}</span></div>
+        </div>
       </div>
-      <div class="phone-mock">
-        <div class="phone-screen">
-          <div class="phone-head">تذاكري</div>
-          <div class="phone-rows">
-            <div class="phone-row">مشكلة دخول <span>قيد الرد</span></div>
-            <div class="phone-row">استفسار دفع <span>محلولة</span></div>
-            <div class="phone-row">خطأ بالتطبيق <span>للمطورين</span></div>
-            <div class="phone-row">مقالات المساعدة <span>${num(kpis.articles)} مقال</span></div>
-          </div>
+      <div class="hero-panel">
+        <div class="panel-head"><span>${esc(t('land.chart_note'))}</span><b>${num(lang, kpis.today)}</b></div>
+        ${volumeChart(lang, t, series)}
+        <div class="panel-foot">
+          <div class="panel-row"><span class="panel-ico">${icon('inbox', 17)}</span><span>${esc(t('land.f_inbox'))}</span><i>${num(lang, kpis.open)}</i></div>
+          <div class="panel-row"><span class="panel-ico">${icon('star', 17)}</span><span>${esc(t('land.f_csat'))}</span><i>${num(lang, kpis.csat)}%</i></div>
         </div>
       </div>
     </div>
-  </div>
-</section>
+  </section>
 
-<section class="section" id="tickets">
-  <div class="section-head"><h2>كل نوع طلب له مساره</h2><p>التذكرة بتتوزع تلقائي على الفريق المناسب حسب النوع والأولوية.</p></div>
-  <div class="cards-4">
-    ${CATS.map((c) => `<article class="listing-card">
-      <div class="listing-thumb"><img src="/img/${c.photo}" alt="${esc(c.title)}" loading="lazy" /><span class="tag">${esc(c.sub)}</span></div>
-      <div class="listing-body"><h3>${esc(c.title)}</h3><div class="sub">${esc(c.meta)}</div></div>
-    </article>`).join('\n    ')}
-  </div>
-</section>
-
-<section class="section" style="padding-top:0">
-  <div class="feature-grid">
-    <div class="feature"><div class="ico">${icon('inbox', 20)}</div><h3>صندوق موحّد</h3><p>بريد ودردشة وواتساب والموقع في مكان واحد بدون تنقّل.</p></div>
-    <div class="feature"><div class="ico">${icon('clock', 20)}</div><h3>اتفاقية خدمة</h3><p>وقت أول رد وحل لكل أولوية، مع تنبيه قبل التجاوز.</p></div>
-    <div class="feature"><div class="ico">${icon('chat', 20)}</div><h3>ردود جاهزة</h3><p>${num(12)} رد معتمد يقلّل وقت الكتابة ويوحّد الأسلوب.</p></div>
-    <div class="feature"><div class="ico">${icon('chart', 20)}</div><h3>تقارير ورضا</h3><p>أداء الفريق و${pct(kpis.csat)} رضا عملاء في لوحة واحدة.</p></div>
-  </div>
-</section>
-
-<section class="section" id="knowledge" style="background:#fff;max-width:none;padding:44px 0">
-  <div style="max-width:1200px;margin:0 auto;padding:0 22px">
-    <div class="section-head"><h2>قاعدة المعرفة</h2><p>${num(kpis.articles)} مقال منشور يجاوب على أغلب الأسئلة قبل فتح تذكرة.</p></div>
-    <div class="cards-6">
-      ${articles.map((a) => `<article class="listing-card">
-        <div class="listing-thumb"><img src="/img/${a.photo}" alt="${esc(a.title)}" loading="lazy" /></div>
-        <div class="listing-body"><h3>${esc(a.title)}</h3><div class="sub">${esc(a.category)} · ${num(a.views)} قراءة</div></div>
-      </article>`).join('\n      ')}
+  <section class="section" id="features">
+    <div class="section-head"><h2>${esc(t('land.features_title'))}</h2><p>${esc(t('land.features_sub'))}</p></div>
+    <div class="feature-grid">
+      <div class="feature">${icon('inbox', 22)}<h4>${esc(t('land.f_inbox'))}</h4><p>${esc(t('land.f_inbox_p'))}</p></div>
+      <div class="feature">${icon('clock', 22)}<h4>${esc(t('land.f_sla'))}</h4><p>${esc(t('land.f_sla_p'))}</p></div>
+      <div class="feature">${icon('book', 22)}<h4>${esc(t('land.f_kb'))}</h4><p>${esc(t('land.f_kb_p'))}</p></div>
+      <div class="feature">${icon('star', 22)}<h4>${esc(t('land.f_csat'))}</h4><p>${esc(t('land.f_csat_p'))}</p></div>
     </div>
-  </div>
-</section>
+  </section>
 
-<section class="section" id="team">
-  <div class="section-head"><h2>فريق الدعم</h2><p>ستة موظفين موزعين على البريد والدردشة والواتساب والفريق التقني.</p></div>
-  <div class="cards-6">
-    ${team.map((t) => `<div class="person-card">
-      <img src="/img/${t.photo}" alt="${esc(t.name)}" loading="lazy" />
-      <div><h3>${esc(t.name)}</h3><div class="sub" style="font-size:12px;color:#5f6785">${esc(t.role)} · ${esc(t.team)}</div>
-      <div class="person-stats"><span>${num(t.open)} تذكرة</span><span>${num(t.resolved)} مغلقة</span></div></div>
-    </div>`).join('\n    ')}
-  </div>
-</section>
+  <section class="section alt" id="channels">
+    <div class="section-head"><h2>${esc(t('land.channels_title'))}</h2><p>${esc(t('land.channels_sub'))}</p></div>
+    <div class="ops-grid">
+      <div class="op">${icon('mail', 22)}<h4>${esc(t('land.ch_b'))}</h4><p>${esc(t('land.f_inbox_p'))}</p></div>
+      <div class="op">${icon('chat', 22)}<h4>${esc(t('land.ch_c'))}</h4><p>${esc(t('land.f_sla_p'))}</p></div>
+      <div class="op">${icon('phone', 22)}<h4>${esc(t('land.ch_w'))}</h4><p>${esc(t('land.f_csat_p'))}</p></div>
+    </div>
+  </section>
 
-<section class="section" id="pricing" style="padding-top:0">
-  <div class="section-head"><h2>الأسعار</h2><p>سعر شهري لكل فريق، بدون رسوم إعداد.</p></div>
-  <div class="plans">
-    ${plans.map((p) => `<div class="plan${p.hi ? ' highlight' : ''}">
-      <h3>${p.name}</h3>
-      <div class="price">${num(p.price)} <small>ج / شهر</small></div>
-      <ul>${p.items.map((i) => `<li>${i}</li>`).join('')}</ul>
-      <a class="btn ${p.hi ? 'btn-cta' : 'btn-outline'} btn-block" href="/login">ابدأ الآن</a>
-    </div>`).join('\n    ')}
-  </div>
-</section>
+  <section class="section" id="kb">
+    <div class="section-head"><h2>${esc(t('kb.title'))}</h2><p>${esc(t('land.f_kb_p'))}</p></div>
+    <div class="strip-cards">
+      ${featured.map((a) => `<article class="tile">
+        <div class="tile-thumb">${icon('book', 30)}</div>
+        <div class="tile-body"><h3>${esc(dv(lang, a.title))}</h3><p>${esc(t(`enum.${a.category}`))}</p><span class="tile-meta">${num(lang, a.views)} ${esc(t('kb.views'))}</span></div>
+      </article>`).join('')}
+    </div>
+  </section>
 
-<div class="cta-band"><div class="section">
-  <div><h2>جاهز تنقل دعمك لمنصة واحدة؟</h2><p>${num(kpis.open)} تذكرة مفتوحة و${num(kpis.today)} تذكرة جديدة اليوم على ${BRAND}.</p></div>
-  <a class="btn btn-cta" href="/login">ادخل على اللوحة</a>
-</div></div>
-${publicFooter()}`;
+  <section class="section alt">
+    <div class="section-head"><h2>${esc(t('land.team_title'))}</h2><p>${esc(t('land.team_sub'))}</p></div>
+    <div class="ops-grid">
+      <div class="op">${icon('chart', 22)}<h4>${esc(t('land.t_admin'))}</h4><p>${esc(t('land.t_admin_p'))}</p></div>
+      <div class="op">${icon('inbox', 22)}<h4>${esc(t('land.t_agent'))}</h4><p>${esc(t('land.t_agent_p'))}</p></div>
+      <div class="op">${icon('users', 22)}<h4>${esc(t('land.t_client'))}</h4><p>${esc(t('land.t_client_p'))}</p></div>
+    </div>
+    <div class="cta-band">
+      <div><h2>${esc(t('land.band_title'))}</h2><p>${esc(t('land.band_sub'))}</p></div>
+      <a class="btn btn-earth" href="/login">${esc(t('land.cta_contact'))}</a>
+    </div>
+  </section>
 
-  return doc({ title: `${BRAND} · دعم أسرع وعملاء أسعد`, description: 'نظام مكتب مساعدة عربي', body });
+  <section class="section contact-band">
+    <div><h2>${esc(t('land.contact_title'))}</h2><p>${esc(t('land.contact_sub'))}</p></div>
+    <div class="contact-list">
+      <div>${icon('phone', 18)}<span><b>${esc(t('land.contact_phone'))}</b>${esc(settings.support_phone || '')}</span></div>
+      <div>${icon('mail', 18)}<span><b>${esc(t('admin.support_email'))}</b>${esc(settings.support_email || '')}</span></div>
+    </div>
+  </section>
+</main>
+${publicFooter({ t, lang })}`;
+  return doc({ lang, t, title: `Help Desk Cloud — ${t('land.h1')}`, description: t('land.lead'), body });
 }
