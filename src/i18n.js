@@ -33,6 +33,14 @@ export const WEEKDAYS_SHORT = {
 
 const AR = {
   'del.title': 'تأكيد الحذف',
+  'customers.delete_q': 'حذف العميل؟',
+  'kb.delete_q': 'حذف المقال؟',
+  'macros.delete_q': 'حذف الرد الجاهز؟',
+  'customers.deleted': 'تم حذف العميل',
+  'kb.deleted': 'تم حذف المقال',
+  'macros.deleted': 'تم حذف الرد',
+  'del.customer_blocked': 'العميل {name} عليه {n} تذاكر. اقفلهم أو انقلهم لعميل تاني الأول.',
+
   'del.lead': 'الحذف نهائي ومش ممكن نرجّعه.',
   'del.yes': 'أيوه، احذف',
   'del.back': 'رجوع',
@@ -218,7 +226,7 @@ const AR = {
   'customers.count': 'عميل',
   'customers.company': 'الشركة',
   'customers.city': 'المدينة',
-  'customers.tier': 'الباقة',
+  'customers.tier': 'الشريحة',
   'customers.tickets': 'التذاكر',
   'customers.since': 'عميل من',
   'customers.email': 'البريد',
@@ -391,6 +399,14 @@ const AR = {
 
 const EN = {
   'del.title': 'Confirm delete',
+  'customers.delete_q': 'Delete this customer?',
+  'kb.delete_q': 'Delete this article?',
+  'macros.delete_q': 'Delete this canned reply?',
+  'customers.deleted': 'Customer deleted',
+  'kb.deleted': 'Article deleted',
+  'macros.deleted': 'Canned reply deleted',
+  'del.customer_blocked': 'Customer {name} still has {n} tickets. Close them or move them to another customer first.',
+
   'del.lead': 'Deleting is permanent and cannot be undone.',
   'del.yes': 'Yes, delete',
   'del.back': 'Back',
@@ -576,7 +592,7 @@ const EN = {
   'customers.count': 'customers',
   'customers.company': 'Company',
   'customers.city': 'City',
-  'customers.tier': 'Plan',
+  'customers.tier': 'Segment',
   'customers.tickets': 'Tickets',
   'customers.since': 'Customer since',
   'customers.email': 'Email',

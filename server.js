@@ -210,6 +210,47 @@ const server = http.createServer(async (req, res) => {
         const note = n === 1 ? t('del.ticket_children_1') : t('del.ticket_children').replace('{n}', String(n));
         return sendHtml(res, confirmPage({ t, lang, user, title: t('del.title'), heading: t('del.title'), message: `${t('ticket.delete_q')} — \u2066${ticket.ref}\u2069`, note, action: `/app/tickets/${id}/delete`, ...back }));
       }
+      const customerDelete = pathname.match(/^\/app\/customers\/(\d+)\/delete$/);
+      if (customerDelete) {
+        const id = Number(customerDelete[1]);
+        const row = one('SELECT * FROM customers WHERE id = ?', id);
+        const back = { backHref: '/app/customers', backLabel: t('customers.title') };
+        if (!row) return sendHtml(res, notFoundPage({ t, lang, user, ...back }), 404);
+        const linked = q.customerDependents(id);
+        if (linked > 0) {
+          const message = t('del.customer_blocked').replace('{name}', row.name).replace('{n}', String(linked));
+          return sendHtml(res, blockedPage({ t, lang, user, message, ...back }), 409);
+        }
+        if (req.method === 'POST') {
+          q.deleteCustomer(id);
+          return redirect(res, '/app/customers?msg=customers.deleted');
+        }
+        return sendHtml(res, confirmPage({ t, lang, user, title: t('del.title'), heading: t('del.title'), message: `${t('customers.delete_q')} — ${row.name}`, action: `/app/customers/${id}/delete`, ...back }));
+      }
+      const articleDelete = pathname.match(/^\/app\/knowledge\/(\d+)\/delete$/);
+      if (articleDelete) {
+        const id = Number(articleDelete[1]);
+        const row = one('SELECT * FROM articles WHERE id = ?', id);
+        const back = { backHref: '/app/knowledge', backLabel: t('kb.title') };
+        if (!row) return sendHtml(res, notFoundPage({ t, lang, user, ...back }), 404);
+        if (req.method === 'POST') {
+          q.deleteArticle(id);
+          return redirect(res, '/app/knowledge?msg=kb.deleted');
+        }
+        return sendHtml(res, confirmPage({ t, lang, user, title: t('del.title'), heading: t('del.title'), message: `${t('kb.delete_q')} — ${row.ref}`, action: `/app/knowledge/${id}/delete`, ...back }));
+      }
+      const macroDelete = pathname.match(/^\/app\/macros\/(\d+)\/delete$/);
+      if (macroDelete) {
+        const id = Number(macroDelete[1]);
+        const row = one('SELECT * FROM macros WHERE id = ?', id);
+        const back = { backHref: '/app/macros', backLabel: t('macros.title') };
+        if (!row) return sendHtml(res, notFoundPage({ t, lang, user, ...back }), 404);
+        if (req.method === 'POST') {
+          q.deleteMacro(id);
+          return redirect(res, '/app/macros?msg=macros.deleted');
+        }
+        return sendHtml(res, confirmPage({ t, lang, user, title: t('del.title'), heading: t('del.title'), message: `${t('macros.delete_q')} — ${row.title}`, action: `/app/macros/${id}/delete`, ...back }));
+      }
       if (pathname === '/app/ticket') {
         const ticket = q.ticketById(Number(url.searchParams.get('id') || 0));
         if (!ticket) return redirect(res, '/app/inbox');

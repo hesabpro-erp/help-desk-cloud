@@ -1,4 +1,4 @@
-import { all, one, db } from './db.js';
+import { all, one, run, db } from './db.js';
 import { isoDate } from './format.js';
 
 export function kpis() {
@@ -218,6 +218,13 @@ export function createUser(u) {
 export function deleteUser(id) {
   _run('DELETE FROM users WHERE id = ?', id);
 }
+
+export function customerDependents(id) {
+  return one('SELECT count(*) AS n FROM tickets WHERE customer_id = ?', id).n;
+}
+export function deleteCustomer(id) { run('DELETE FROM customers WHERE id = ?', id); }
+export function deleteArticle(id) { run('DELETE FROM articles WHERE id = ?', id); }
+export function deleteMacro(id) { run('DELETE FROM macros WHERE id = ?', id); }
 
 export function createTicket(t) {
   const n = one('SELECT coalesce(max(id),0) AS m FROM tickets').m;

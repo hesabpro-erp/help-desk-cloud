@@ -188,6 +188,7 @@ export function customersPage({ t, lang, user, rows, path }) {
       <thead><tr>
         <th>${esc(t('inbox.customer'))}</th><th>${esc(t('customers.company'))}</th><th>${esc(t('customers.city'))}</th>
         <th>${esc(t('customers.tier'))}</th><th>${esc(t('customers.tickets'))}</th><th>${esc(t('customers.since'))}</th>
+        <th class="ta-end">${esc(t('common.actions'))}</th>
       </tr></thead>
       <tbody>${rows.map((c) => `<tr>
         ${td(t('inbox.customer'), `<img class="thumb-av" src="/img/${esc(c.photo)}" alt="" loading="lazy" /><span class="cell-strong">${esc(dv(lang, c.name))}</span><div class="muted small">${esc(c.email)}</div>`)}
@@ -196,6 +197,7 @@ export function customersPage({ t, lang, user, rows, path }) {
         ${td(t('customers.tier'), `<span class="chip chip-neutral">${esc(t(`enum.${c.tier}`))}</span>`)}
         ${td(t('customers.tickets'), lang === 'ar' ? `${num(lang, c.open)} ${esc(t('reports.open'))} · ${num(lang, c.total)}` : `${num(lang, c.open)} open of ${num(lang, c.total)}`)}
         ${td(t('customers.since'), esc(date(lang, c.since)), 'muted')}
+        ${td(t('common.actions'), `<a class="btn btn-sm btn-quiet" href="/app/customers/${c.id}/delete">${esc(t('common.delete'))}</a>`, 'ta-end')}
       </tr>`).join('')}</tbody>
     </table></div>
   </div>`;
@@ -275,6 +277,7 @@ export function knowledgePage({ t, lang, user, rows, stats, opts, filters, path 
       <thead><tr>
         <th>${esc(t('kb.title'))}</th><th>${esc(t('macros.category'))}</th><th>${esc(t('kb.views'))}</th>
         <th>${esc(t('kb.helpful'))}</th><th>${esc(t('kb.updated'))}</th><th>${esc(t('kb.status'))}</th>
+        <th class="ta-end">${esc(t('common.actions'))}</th>
       </tr></thead>
       <tbody>${rows.map((a) => `<tr>
         ${td(t('kb.title'), `<span class="cell-strong">${esc(dv(lang, a.title))}</span><div class="muted small"><bdi>${esc(a.ref)}</bdi></div>`)}
@@ -283,6 +286,7 @@ export function knowledgePage({ t, lang, user, rows, stats, opts, filters, path 
         ${td(t('kb.helpful'), num(lang, a.helpful), 'muted')}
         ${td(t('kb.updated'), esc(dayMonth(lang, a.updated_at)), 'muted')}
         ${td(t('kb.status'), statusChip(t, lang, a.status))}
+        ${td(t('common.actions'), `<a class="btn btn-sm btn-quiet" href="/app/knowledge/${a.id}/delete">${esc(t('common.delete'))}</a>`, 'ta-end')}
       </tr>`).join('')}</tbody>
     </table></div>
   </div>`;
@@ -296,12 +300,14 @@ export function macrosPage({ t, lang, user, rows, path }) {
     <div class="table-wrap"><table class="data">
       <thead><tr>
         <th>${esc(t('macros.title'))}</th><th>${esc(t('macros.category'))}</th><th>${esc(t('macros.uses'))}</th><th>${esc(t('macros.owner'))}</th>
+        <th class="ta-end">${esc(t('common.actions'))}</th>
       </tr></thead>
       <tbody>${rows.map((m) => `<tr>
         ${td(t('macros.title'), `<span class="cell-strong">${esc(dv(lang, m.title))}</span><div class="muted small">${esc(dv(lang, m.body))}</div>`)}
         ${td(t('macros.category'), esc(t(`enum.${m.category}`)))}
         ${td(t('macros.uses'), num(lang, m.uses))}
         ${td(t('macros.owner'), esc(dv(lang, m.owner)), 'muted')}
+        ${td(t('common.actions'), `<a class="btn btn-sm btn-quiet" href="/app/macros/${m.id}/delete">${esc(t('common.delete'))}</a>`, 'ta-end')}
       </tr>`).join('')}</tbody>
     </table></div>
   </div>`;
