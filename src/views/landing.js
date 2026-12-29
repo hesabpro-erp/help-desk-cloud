@@ -2,6 +2,8 @@ import { doc, publicNav, publicFooter, esc, icon } from './layout.js';
 import { num, num1, dayMonth } from '../format.js';
 import { dv } from '../i18n.js';
 
+const CAT_ICON = { 'مشكلة دخول': 'shield', 'استفسار دفع': 'ticket', 'خطأ بالتطبيق': 'zap', 'طلب ميزة': 'star', 'أخرى': 'book' };
+
 function volumeChart(lang, t, series) {
   const max = Math.max(...series.map((s) => s.created), 1);
   const first = series[0];
@@ -36,10 +38,6 @@ export function landingPage({ t, lang, kpis, series, featured, settings }) {
       <div class="hero-panel">
         <div class="panel-head"><span>${esc(t('land.chart_note'))}</span><b>${num(lang, kpis.today)}</b></div>
         ${volumeChart(lang, t, series)}
-        <div class="panel-foot">
-          <div class="panel-row"><span class="panel-ico">${icon('inbox', 17)}</span><span>${esc(t('land.f_inbox'))}</span><i>${num(lang, kpis.open)}</i></div>
-          <div class="panel-row"><span class="panel-ico">${icon('star', 17)}</span><span>${esc(t('land.f_csat'))}</span><i>${num(lang, kpis.csat)}%</i></div>
-        </div>
       </div>
     </div>
   </section>
@@ -57,18 +55,19 @@ export function landingPage({ t, lang, kpis, series, featured, settings }) {
   <section class="section alt" id="channels">
     <div class="section-head"><h2>${esc(t('land.channels_title'))}</h2><p>${esc(t('land.channels_sub'))}</p></div>
     <div class="ops-grid">
-      <div class="op">${icon('mail', 22)}<h4>${esc(t('land.ch_b'))}</h4><p>${esc(t('land.f_inbox_p'))}</p></div>
-      <div class="op">${icon('chat', 22)}<h4>${esc(t('land.ch_c'))}</h4><p>${esc(t('land.f_sla_p'))}</p></div>
-      <div class="op">${icon('phone', 22)}<h4>${esc(t('land.ch_w'))}</h4><p>${esc(t('land.f_csat_p'))}</p></div>
+      <div class="op">${icon('mail', 22)}<h4>${esc(t('land.ch_b'))}</h4><p>${esc(t('land.ch_b_p'))}</p></div>
+      <div class="op">${icon('chat', 22)}<h4>${esc(t('land.ch_c'))}</h4><p>${esc(t('land.ch_c_p'))}</p></div>
+      <div class="op">${icon('phone', 22)}<h4>${esc(t('land.ch_w'))}</h4><p>${esc(t('land.ch_w_p'))}</p></div>
     </div>
   </section>
 
   <section class="section" id="kb">
     <div class="section-head"><h2>${esc(t('kb.title'))}</h2><p>${esc(t('land.f_kb_p'))}</p></div>
     <div class="strip-cards">
-      ${featured.map((a) => `<article class="tile">
-        <div class="tile-thumb">${icon('book', 30)}</div>
-        <div class="tile-body"><h3>${esc(dv(lang, a.title))}</h3><p>${esc(t(`enum.${a.category}`))}</p><span class="tile-meta">${num(lang, a.views)} ${esc(t('kb.views'))}</span></div>
+      ${featured.map((a) => `<article class="tile kb-tile">
+        <div class="kb-top"><span class="kb-ico">${icon(CAT_ICON[a.category] || 'book', 18)}</span><span class="kb-cat">${esc(t(`enum.${a.category}`))}</span></div>
+        <h3>${esc(dv(lang, a.title))}</h3>
+        <span class="tile-meta">${num(lang, a.views)} ${esc(t('kb.views'))}</span>
       </article>`).join('')}
     </div>
   </section>

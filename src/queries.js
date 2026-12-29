@@ -98,7 +98,13 @@ export function articleStats() {
   };
 }
 export function featuredArticles(n = 6) {
-  return all("SELECT * FROM articles WHERE photo <> '' ORDER BY views DESC LIMIT ?", n);
+  // one article per category first, so the strip does not read as four of the same
+  const rows = all("SELECT * FROM articles WHERE status <> 'مسودة' ORDER BY views DESC").filter((r) => !r.title.includes('الجزء'));
+  const seen = new Set();
+  const out = [];
+  for (const r of rows) { if (out.length >= n) break; if (seen.has(r.category)) continue; seen.add(r.category); out.push(r); }
+  for (const r of rows) { if (out.length >= n) break; if (!out.some((x) => x.id === r.id)) out.push(r); }
+  return out;
 }
 
 export function macros() { return all('SELECT * FROM macros ORDER BY uses DESC'); }

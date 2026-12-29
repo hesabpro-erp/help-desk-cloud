@@ -14,7 +14,6 @@ export function loginPage({ t, lang, kpis, error = '', next = '', email = '' }) 
         <div><b>${num(lang, kpis.csat)}%</b><span>${esc(t('land.kpi_csat'))}</span></div>
       </div>
     </div>
-    <div class="auth-side-foot">${icon('shield', 16)}<span>${esc(t('login.secure'))}</span></div>
   </section>
   <section class="auth-main">
     <form class="auth-card" method="post" action="/login">
@@ -27,9 +26,9 @@ export function loginPage({ t, lang, kpis, error = '', next = '', email = '' }) 
       <button class="btn btn-primary btn-block" type="submit">${esc(t('login.submit'))}</button>
       <div class="demo-accounts">
         <div class="demo-title">${esc(t('login.demo_title'))}</div>
-        <a class="demo-btn" href="/login/demo/admin"><b>admin@daamcloud.app</b><span>${esc(t('login.demo_admin'))}</span></a>
-        <a class="demo-btn" href="/login/demo/agent"><b>agent@daamcloud.app</b><span>${esc(t('login.demo_agent'))}</span></a>
-        <a class="demo-btn" href="/login/demo/client"><b>client@daamcloud.app</b><span>${esc(t('login.demo_client'))}</span></a>
+        <a class="demo-btn" href="/login/demo/admin"><b>${esc(t('login.demo_admin'))}</b><span class="demo-creds">admin@daamcloud.app · admin1234</span><span>${esc(t('login.demo_admin_what'))}</span></a>
+        <a class="demo-btn" href="/login/demo/agent"><b>${esc(t('login.demo_agent'))}</b><span class="demo-creds">agent@daamcloud.app · agent1234</span><span>${esc(t('login.demo_agent_what'))}</span></a>
+        <a class="demo-btn" href="/login/demo/client"><b>${esc(t('login.demo_client'))}</b><span class="demo-creds">client@daamcloud.app · client1234</span><span>${esc(t('login.demo_client_what'))}</span></a>
       </div>
       <a class="back-link" href="/">${esc(t('login.back'))}</a>
     </form>

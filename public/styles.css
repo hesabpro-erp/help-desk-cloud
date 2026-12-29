@@ -581,3 +581,18 @@ table.inbox-table td:nth-child(2), table.inbox-table td:nth-child(3) { max-width
   table.inbox-table th:not(:first-child), table.inbox-table td:not(:first-child) { width: auto; white-space: normal; }
   .row-actions { justify-content: flex-start; }
 }
+
+/* money cells are atomic: a narrow column can never split a value */
+td.money, th.money, .money { white-space: nowrap; }
+.demo-creds { direction: ltr; unicode-bidi: plaintext; font-variant-numeric: tabular-nums; }
+
+/* the sign-in panel reads balanced with the copy centred between brand and edge */
+.auth-side-mid { margin-block: auto; }
+
+/* Knowledge base tiles: icon + category on top, title, views. No empty image panel. */
+.kb-tile { padding: 18px 18px 20px; display: flex; flex-direction: column; gap: 10px; border-top: 3px solid var(--green-700, #3730a3); }
+.kb-top { display: flex; align-items: center; gap: 10px; }
+.kb-ico { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: #eef2ff; color: #3730a3; flex: none; }
+.kb-cat { font-size: 12.5px; font-weight: 700; color: var(--muted); letter-spacing: 0; }
+.kb-tile h3 { font-size: 16px; line-height: 1.35; margin: 0; }
+.kb-tile .tile-meta { margin-top: auto; }

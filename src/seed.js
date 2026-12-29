@@ -119,10 +119,20 @@ function seedDatabase() {
 
   const photos = ['kb-library.jpg', 'kb-shelf.jpg', 'kb-router.jpg', 'kb-login.jpg', 'kb-receipt.jpg', 'kb-laptop.jpg'];
   for (let i = 0; i < 86; i++) {
-    const base = ARTICLE_TITLES[i % ARTICLE_TITLES.length];
+    const bi = i % ARTICLE_TITLES.length;
+    const base = ARTICLE_TITLES[bi];
     const title = i < ARTICLE_TITLES.length ? base : `${base} — الجزء ${Math.floor(i / ARTICLE_TITLES.length) + 1}`;
+    // the titles are written in blocks of six: login, billing, app bugs, features
+    const CAT_FIX = {
+      'تفعيل التنبيهات على الآيفون والأندرويد': CATS[3],
+      'ربط البريد الإلكتروني بصندوق التذاكر': CATS[4],
+      'إعداد اتفاقية الخدمة لأول مرة': CATS[4],
+      'تصدير التقارير إلى ملف': CATS[3],
+      'قياس رضا العملاء بعد الإغلاق': CATS[3],
+    };
+    const cat = CAT_FIX[base] || CATS[Math.min(4, Math.floor(bi / 6))];
     run('INSERT INTO articles (ref,title,category,views,helpful,updated_at,photo,status) VALUES (?,?,?,?,?,?,?,?)',
-      `KB-${100 + i}`, title, CATS[i % 5], ri(120, 4200), ri(8, 240), dayAgo(ri(1, 120), 11), i < 6 ? photos[i] : '', i % 17 === 0 ? 'مسودة' : 'منشور');
+      `KB-${100 + i}`, title, cat, ri(120, 4200), ri(8, 240), dayAgo(ri(1, 120), 11), i < 6 ? photos[i] : '', i % 17 === 0 ? 'مسودة' : 'منشور');
   }
 
   [['إعادة تعيين كلمة المرور', 'مشكلة دخول', 'أهلاً {الاسم}، أرسلنا لك رابط إعادة التعيين على {البريد}. الرابط صالح ٣٠ دقيقة.', 412],
