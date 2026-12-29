@@ -4,16 +4,30 @@ import { dv } from '../i18n.js';
 
 function volumeChart(lang, t, series, height = 240) {
   const max = Math.max(...series.map((s) => Math.max(s.created, s.closed)), 1);
+  // Three marks only: first, middle and last point, same helper as the tooltip.
+  const marks = new Set([0, Math.floor(series.length / 2), series.length - 1]);
   return `<div class="chart months" style="height:${height}px" role="img">
     ${series.map((s) => `<div class="col">
-      <div class="val">${num(lang, s.created)}</div>
+      <div class="val">${marks.has(series.indexOf(s)) ? num(lang, s.created) : ''}</div>
       <div class="bar-pair">
         <div class="bar alt" style="height:${Math.max(6, Math.round((s.created / max) * 100))}%" title="${esc(dayMonth(lang, s.day))} · ${num(lang, s.created)} ${esc(t('reports.created'))}"></div>
         <div class="bar" style="height:${Math.max(6, Math.round((s.closed / max) * 100))}%" title="${esc(dayMonth(lang, s.day))} · ${num(lang, s.closed)} ${esc(t('reports.resolved'))}"></div>
       </div>
-      <div class="col-x">${esc(dayMonth(lang, s.day))}</div></div>`).join('')}
+      <div class="col-x">${marks.has(series.indexOf(s)) ? esc(dayMonth(lang, s.day)) : ''}</div></div>`).join('')}
   </div>
   <div class="legend"><span><i class="dot rev"></i>${esc(t('reports.created'))}</span><span><i class="dot exp"></i>${esc(t('reports.resolved'))}</span></div>`;
+}
+
+function monthlyChart(lang, t, monthly, maxMonth) {
+  const rows = monthly.slice().reverse();
+  const marks = new Set([0, Math.floor(rows.length / 2), rows.length - 1]);
+  return rows.map((m, i) => `<div class="col">
+        <div class="val">${marks.has(i) ? num(lang, m.created) : ''}</div>
+        <div class="bar-pair">
+          <div class="bar alt" style="height:${Math.max(6, Math.round((m.created / maxMonth) * 100))}%" title="${esc(monthLabel(lang, m.m))} · ${num(lang, m.created)} ${esc(t('reports.created'))}"></div>
+          <div class="bar" style="height:${Math.max(6, Math.round((m.resolved / maxMonth) * 100))}%" title="${esc(monthLabel(lang, m.m))} · ${num(lang, m.resolved)} ${esc(t('reports.resolved'))}"></div>
+        </div>
+        <div class="col-x">${marks.has(i) ? esc(monthLabel(lang, m.m)) : ''}</div></div>`).join('');
 }
 
 function enumSelect(t, name, values, { value = '', placeholder = '' } = {}) {
@@ -353,13 +367,7 @@ export function reportsPage({ t, lang, user, data, path }) {
   <div class="card">
     <div class="card-head"><h3>${esc(t('reports.monthly'))}</h3></div>
     <div class="chart months" style="height:230px" role="img">
-      ${data.monthly.slice().reverse().map((m) => `<div class="col">
-        <div class="val">${num(lang, m.created)}</div>
-        <div class="bar-pair">
-          <div class="bar alt" style="height:${Math.max(6, Math.round((m.created / maxMonth) * 100))}%"></div>
-          <div class="bar" style="height:${Math.max(6, Math.round((m.resolved / maxMonth) * 100))}%"></div>
-        </div>
-        <div class="col-x">${esc(monthLabel(lang, m.m))}</div></div>`).join('')}
+      ${monthlyChart(lang, t, data.monthly, maxMonth)}
     </div>
     <div class="legend"><span><i class="dot rev"></i>${esc(t('reports.created'))}</span><span><i class="dot exp"></i>${esc(t('reports.resolved'))}</span></div>
   </div>

@@ -36,7 +36,7 @@ export function landingPage({ t, lang, kpis, series, featured, settings }) {
         </div>
       </div>
       <div class="hero-panel">
-        <div class="panel-head"><span>${esc(t('land.chart_note'))}</span><b>${num(lang, kpis.today)}</b></div>
+        <div class="panel-head"><b>${num(lang, kpis.today)}</b><span>${esc(t('land.chart_value'))}</span></div>
         ${volumeChart(lang, t, series)}
       </div>
     </div>
