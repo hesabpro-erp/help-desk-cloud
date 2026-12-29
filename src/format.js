@@ -25,12 +25,12 @@ export function num1(lang, value) {
 
 export function money(lang, value) {
   const n = Math.round(Number(value || 0));
-  return lang === 'ar' ? `${nf(lang, 0, 0).format(n)} ج.م` : `EGP ${nf(lang, 0, 0).format(n)}`;
+  return lang === 'ar' ? `${nf(lang, 0, 0).format(n)}\u00A0ج.م` : `EGP\u00A0${nf(lang, 0, 0).format(n)}`;
 }
 
 export function money2(lang, value) {
   const n = Number(value || 0);
-  return lang === 'ar' ? `${nf(lang, 2, 2).format(n)} ج.م` : `EGP ${nf(lang, 2, 2).format(n)}`;
+  return lang === 'ar' ? `${nf(lang, 2, 2).format(n)}\u00A0ج.م` : `EGP\u00A0${nf(lang, 2, 2).format(n)}`;
 }
 
 export function pct(lang, value) {

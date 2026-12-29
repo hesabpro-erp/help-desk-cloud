@@ -166,15 +166,16 @@ const server = http.createServer(async (req, res) => {
       if (pathname === '/app') {
         sendHtml(res, admin.dashboardPage({
           t, lang, user, kpis: q.kpis(), series: q.dailySeries(14), cats: q.categoryStats(),
-          priorities: q.prioritySplit(), recent: q.tickets({ limit: 6 }), sla: q.slaRows(), flash, path: page,
+          priorities: q.prioritySplit(), recent: q.tickets({ limit: 6 }).rows, sla: q.slaRows(), flash, path: page,
         }));
         return;
       }
 
       if (pathname === '/app/inbox' && req.method === 'GET') {
-        const filters = { q: url.searchParams.get('q') || '', status: url.searchParams.get('status') || '', category: url.searchParams.get('category') || '', priority: url.searchParams.get('priority') || '' };
+        const filters = { q: url.searchParams.get('q') || '', status: url.searchParams.get('status') || '', category: url.searchParams.get('category') || '', priority: url.searchParams.get('priority') || '', page: url.searchParams.get('p') || '1' };
+        const found = q.tickets(filters, lang);
         sendHtml(res, admin.inboxPage({
-          t, lang, user, rows: q.tickets(filters), opts: q.filterOptions(), filters,
+          t, lang, user, rows: found.rows, total: found.total, opts: q.filterOptions(), filters,
           customers: q.customerRows(), agents: q.agentsAll(), flash, error, path: page,
         }));
         return;
@@ -271,8 +272,9 @@ const server = http.createServer(async (req, res) => {
       if (pathname === '/app/team') { sendHtml(res, admin.teamPage({ t, lang, user, rows: q.team(), path: page })); return; }
       if (pathname === '/app/sla') { sendHtml(res, admin.slaPage({ t, lang, user, rows: q.slaRows(), path: page })); return; }
       if (pathname === '/app/knowledge') {
-        const filters = { q: url.searchParams.get('q') || '', category: url.searchParams.get('category') || '', status: url.searchParams.get('status') || '' };
-        sendHtml(res, admin.knowledgePage({ t, lang, user, rows: q.articles(filters), stats: q.articleStats(), opts: { categories: q.filterOptions().categories }, filters, path: page }));
+        const filters = { q: url.searchParams.get('q') || '', category: url.searchParams.get('category') || '', status: url.searchParams.get('status') || '', page: url.searchParams.get('p') || '1' };
+        const found = q.articles(filters, lang);
+        sendHtml(res, admin.knowledgePage({ t, lang, user, rows: found.rows, total: found.total, stats: q.articleStats(), opts: { categories: q.filterOptions().categories }, filters, path: page }));
         return;
       }
       if (pathname === '/app/macros') { sendHtml(res, admin.macrosPage({ t, lang, user, rows: q.macros(), path: page })); return; }

@@ -61,6 +61,13 @@ const AR = {
   'brand.tagline': 'منصة الدعم الفني',
 
   'common.apply': 'تطبيق',
+  'common.of': 'من',
+  'pager.prev': 'السابق',
+  'pager.next': 'التالي',
+  'pager.page': 'صفحة',
+  'pager.of': 'من',
+  'pager.label': 'تصفح الصفحات',
+  'common.no_match': 'مفيش نتائج لـ «{q}»',
   'common.reset': 'إلغاء الفلتر',
   'common.cancel': 'إلغاء',
   'common.save': 'حفظ',
@@ -80,6 +87,7 @@ const AR = {
   'common.confirm_body': 'لا يمكن الرجوع بعد الحذف. هل تريد المتابعة؟',
   'common.yes_delete': 'نعم، احذف',
   'common.lang_switch': 'English',
+  'common.lang_switch_aria': 'التبديل إلى الإنجليزية',
   'common.open': 'فتح',
 
   'nav.home': 'الرئيسية',
@@ -427,6 +435,13 @@ const EN = {
   'brand.tagline': 'Support platform',
 
   'common.apply': 'Apply',
+  'common.of': 'of',
+  'pager.prev': 'Previous',
+  'pager.next': 'Next',
+  'pager.page': 'Page',
+  'pager.of': 'of',
+  'pager.label': 'Pagination',
+  'common.no_match': 'Nothing matches "{q}"',
   'common.reset': 'Clear filters',
   'common.cancel': 'Cancel',
   'common.save': 'Save',
@@ -446,6 +461,7 @@ const EN = {
   'common.confirm_body': 'This cannot be undone. Continue?',
   'common.yes_delete': 'Yes, delete',
   'common.lang_switch': 'عربي',
+  'common.lang_switch_aria': 'Switch to Arabic',
   'common.open': 'Open',
 
   'nav.home': 'Home',

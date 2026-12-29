@@ -1,5 +1,7 @@
 import { getSetting } from '../db.js';
 import { dirOf, otherLang, dv } from '../i18n.js';
+import { num } from '../format.js';
+import { pagerHref } from '../pager.js';
 
 export function esc(value) {
   return String(value ?? '')
@@ -60,10 +62,10 @@ export function logo({ t, href = '/', size = 34, tone = 'dark', tagline = false 
 </a>`;
 }
 
-export function langSwitch({ lang, path = '/' }) {
+export function langSwitch({ t, lang, path = '/' }) {
   const target = otherLang(lang);
   const label = target === 'en' ? 'English' : 'عربي';
-  return `<a class="lang-switch" href="/lang/${target}?next=${encodeURIComponent(path)}" aria-label="${esc(label)}">
+  return `<a class="lang-switch" href="/lang/${target}?next=${encodeURIComponent(path)}" aria-label="${esc(t('common.lang_switch_aria'))}">
   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 2.5 15.4 0 18M12 3c-2.5 2.6-2.5 15.4 0 18"/></svg>
   <span>${esc(label)}</span>
 </a>`;
@@ -94,7 +96,7 @@ export function publicNav({ t, lang, path = '/' }) {
     ${logo({ t, href: '/', size: 34 })}
     <nav class="site-links">${links.map(([href, key]) => `<a href="${href}">${esc(t(key))}</a>`).join('')}</nav>
     <div class="site-actions">
-      ${langSwitch({ lang, path })}
+      ${langSwitch({ t, lang, path })}
       <a class="btn btn-primary btn-sm" href="/login">${esc(t('land.cta_login'))}</a>
     </div>
   </div>
@@ -211,7 +213,7 @@ export function adminShell({ t, lang, user, title, active, content, flash = '', 
       <button class="icon-btn drawer-btn" type="button" data-drawer-open aria-label="${esc(t('common.menu'))}">${icon('menu', 20)}</button>
       <h1>${esc(title)}</h1>
       <div class="topbar-actions">
-        ${langSwitch({ lang, path })}
+        ${langSwitch({ t, lang, path })}
         <span class="user-chip"><span class="avatar">${esc((dv(lang, user.name) || '').trim().charAt(0))}</span><span class="uc-text">${esc(dv(lang, user.job_title))}</span></span>
       </div>
     </header>
@@ -274,4 +276,32 @@ export function confirmPage({ t, lang, user, title, heading, message, note = '',
     </form>
   </section></div>`;
   return adminShell({ t, lang, user, title, active: '', content, path: backHref });
+}
+
+
+// The pager sits under the table it pages. Previous and next are the two
+// controls that matter; the middle says which page of how many, and every link
+// carries the current filters and the language.
+export function pager({ t, lang, path, filters, page, pages }) {
+  if (!pages || pages < 2) return '';
+  const link = (target, label, cls) => `<a class="${cls}" href="${esc(pagerHref(path, filters, lang, target))}"${target === page ? ' aria-current="page"' : ''}>${esc(label)}</a>`;
+  const prev = page > 1
+    ? link(page - 1, t('pager.prev'), 'btn btn-sm btn-quiet')
+    : `<span class="btn btn-sm btn-quiet is-off" aria-disabled="true">${esc(t('pager.prev'))}</span>`;
+  const next = page < pages
+    ? link(page + 1, t('pager.next'), 'btn btn-sm btn-quiet')
+    : `<span class="btn btn-sm btn-quiet is-off" aria-disabled="true">${esc(t('pager.next'))}</span>`;
+  const nums = [];
+  for (let n = 1; n <= pages; n++) {
+    if (pages > 7 && n > 2 && n < pages - 1 && Math.abs(n - page) > 1) {
+      if (nums[nums.length - 1] !== '…') nums.push('…');
+      continue;
+    }
+    nums.push(n === page ? `<span class="pager-num is-on" aria-current="page">${num(lang, n)}</span>` : `<a class="pager-num" href="${esc(pagerHref(path, filters, lang, n))}">${num(lang, n)}</a>`);
+  }
+  return `<nav class="pager" aria-label="${esc(t('pager.label'))}">
+    ${prev}
+    <span class="pager-mid">${nums.join('')}<span class="pager-count">${esc(t('pager.page'))} ${num(lang, page)} ${esc(t('pager.of'))} ${num(lang, pages)}</span></span>
+    ${next}
+  </nav>`;
 }

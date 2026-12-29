@@ -1,4 +1,5 @@
-import { adminShell, esc, icon, kpi, td, confirmForm, statusChip } from './layout.js';
+import { adminShell, esc, icon, kpi, td, confirmForm, statusChip, pager } from './layout.js';
+import { pageOf } from '../pager.js';
 import { num, num1, date, dayMonth, weekday, monthLabel, pct } from '../format.js';
 import { dv } from '../i18n.js';
 
@@ -82,7 +83,8 @@ export function dashboardPage({ t, lang, user, kpis, series, cats, priorities, r
   return adminShell({ t, lang, user, title: t('dash.title'), active: '/app', content, flash, path });
 }
 
-export function inboxPage({ t, lang, user, rows, opts, filters, customers, agents, flash, error, path }) {
+export function inboxPage({ t, lang, user, rows, total = rows.length, opts, filters, customers, agents, flash, error, path }) {
+  const paged = pageOf(rows, filters.page, 60);
   const content = `
   <details class="form-card"${error ? ' open' : ''}>
     <summary>${icon('plus', 16)}<span>${esc(t('inbox.new'))}</span></summary>
@@ -103,7 +105,7 @@ export function inboxPage({ t, lang, user, rows, opts, filters, customers, agent
   </details>
 
   <div class="card">
-    <div class="card-head"><h3>${esc(t('inbox.filter'))}</h3><span class="muted">${num(lang, rows.length)} ${esc(t('inbox.count'))}</span></div>
+    <div class="card-head"><h3>${esc(t('inbox.filter'))}</h3><span class="muted">${num(lang, paged.rows.length)}${paged.rows.length < total ? ` ${esc(t('common.of'))} ${num(lang, total)}` : ''}</span></div>
     <form class="filter-bar" method="get" action="/app/inbox">
       <input name="q" value="${esc(filters.q)}" placeholder="${esc(t('inbox.search_ph'))}" />
       <select name="status"><option value="">${esc(t('inbox.all_status'))}</option>${opts.statuses.map((s) => `<option value="${esc(s)}"${filters.status === s ? ' selected' : ''}>${esc(t(`enum.${s}`))}</option>`).join('')}</select>
@@ -112,12 +114,12 @@ export function inboxPage({ t, lang, user, rows, opts, filters, customers, agent
       <button class="btn btn-sm" type="submit">${esc(t('common.apply'))}</button>
       <a class="btn btn-sm btn-quiet" href="/app/inbox">${esc(t('common.reset'))}</a>
     </form>
-    ${rows.length ? `<div class="table-wrap"><table class="data inbox-table">
+    ${paged.rows.length ? `<div class="table-wrap"><table class="data inbox-table">
       <thead><tr>
         <th>${esc(t('inbox.subject'))}</th><th>${esc(t('inbox.customer'))}</th><th>${esc(t('inbox.agent'))}</th>
         <th>${esc(t('inbox.priority'))}</th><th>${esc(t('inbox.status'))}</th><th class="ta-end">${esc(t('common.actions'))}</th>
       </tr></thead>
-      <tbody>${rows.map((x) => `<tr>
+      <tbody>${paged.rows.map((x) => `<tr>
         ${td(t('inbox.subject'), `<a class="cell-strong" href="/app/ticket?id=${x.id}">${esc(dv(lang, x.subject))}</a><div class="muted small"><bdi>${esc(x.ref)}</bdi> · ${esc(t(`enum.${x.channel}`))} · ${esc(dayMonth(lang, x.created_at))}</div>`)}
         ${td(t('inbox.customer'), esc(dv(lang, x.customer)))}
         ${td(t('inbox.agent'), esc(dv(lang, x.agent_name) || t('inbox.unassigned')))}
@@ -125,7 +127,7 @@ export function inboxPage({ t, lang, user, rows, opts, filters, customers, agent
         ${td(t('inbox.status'), statusChip(t, lang, x.status))}
         ${td(t('common.actions'), `<div class="row-actions"><a class="btn btn-sm btn-quiet" href="/app/ticket?id=${x.id}">${esc(t('common.open'))}</a><a class="btn btn-sm btn-quiet" href="/app/tickets/${x.id}/delete">${esc(t('common.delete'))}</a></div>`, 'ta-end')}
       </tr>`).join('')}</tbody>
-    </table></div>` : `<div class="empty-state">${icon('inbox', 26)}<p>${esc(t('inbox.empty'))}</p></div>`}
+    </table></div>${pager({ t, lang, path: '/app/inbox', filters, page: paged.page, pages: paged.pages })}` : `<div class="empty-state">${icon('inbox', 26)}<p>${esc(filters.q ? t('common.no_match').replace('{q}', filters.q) : t('inbox.empty'))}</p></div>`}
   </div>`;
   return adminShell({ t, lang, user, title: t('inbox.title'), active: '/app/inbox', content, flash, error, path });
 }
@@ -256,7 +258,8 @@ export function slaPage({ t, lang, user, rows, path }) {
   return adminShell({ t, lang, user, title: t('sla.title'), active: '/app/sla', content, path });
 }
 
-export function knowledgePage({ t, lang, user, rows, stats, opts, filters, path }) {
+export function knowledgePage({ t, lang, user, rows, total = rows.length, stats, opts, filters, path }) {
+  const paged = pageOf(rows, filters.page, 40);
   const content = `
   <div class="kpi-grid four">
     ${kpi(t, 'kb.count', num(lang, stats.total), '')}
@@ -265,7 +268,7 @@ export function knowledgePage({ t, lang, user, rows, stats, opts, filters, path 
     ${kpi(t, 'kb.helpful', num(lang, stats.helpful), '')}
   </div>
   <div class="card">
-    <div class="card-head"><h3>${esc(t('kb.filter'))}</h3><span class="muted">${num(lang, rows.length)} ${esc(t('kb.count'))}</span></div>
+    <div class="card-head"><h3>${esc(t('kb.filter'))}</h3><span class="muted">${num(lang, paged.rows.length)}${paged.rows.length < total ? ` ${esc(t('common.of'))} ${num(lang, total)}` : ''}</span></div>
     <form class="filter-bar" method="get" action="/app/knowledge">
       <input name="q" value="${esc(filters.q)}" placeholder="${esc(t('kb.search_ph'))}" />
       <select name="category"><option value="">${esc(t('kb.all_cats'))}</option>${opts.categories.map((c) => `<option value="${esc(c)}"${filters.category === c ? ' selected' : ''}>${esc(t(`enum.${c}`))}</option>`).join('')}</select>
@@ -279,7 +282,7 @@ export function knowledgePage({ t, lang, user, rows, stats, opts, filters, path 
         <th>${esc(t('kb.helpful'))}</th><th>${esc(t('kb.updated'))}</th><th>${esc(t('kb.status'))}</th>
         <th class="ta-end">${esc(t('common.actions'))}</th>
       </tr></thead>
-      <tbody>${rows.map((a) => `<tr>
+      <tbody>${paged.rows.length ? paged.rows.map((a) => `<tr>
         ${td(t('kb.title'), `<span class="cell-strong">${esc(dv(lang, a.title))}</span><div class="muted small"><bdi>${esc(a.ref)}</bdi></div>`)}
         ${td(t('macros.category'), esc(t(`enum.${a.category}`)))}
         ${td(t('kb.views'), num(lang, a.views))}
@@ -287,8 +290,9 @@ export function knowledgePage({ t, lang, user, rows, stats, opts, filters, path 
         ${td(t('kb.updated'), esc(dayMonth(lang, a.updated_at)), 'muted')}
         ${td(t('kb.status'), statusChip(t, lang, a.status))}
         ${td(t('common.actions'), `<a class="btn btn-sm btn-quiet" href="/app/knowledge/${a.id}/delete">${esc(t('common.delete'))}</a>`, 'ta-end')}
-      </tr>`).join('')}</tbody>
+      </tr>`).join('') : `<tr><td colspan="7"><div class="empty-state">${icon('book', 26)}<p>${esc(filters.q ? t('common.no_match').replace('{q}', filters.q) : t('kb.empty'))}</p></div></td></tr>`}</tbody>
     </table></div>
+    ${pager({ t, lang, path: '/app/knowledge', filters, page: paged.page, pages: paged.pages })}
   </div>`;
   return adminShell({ t, lang, user, title: t('kb.title'), active: '/app/knowledge', content, path });
 }

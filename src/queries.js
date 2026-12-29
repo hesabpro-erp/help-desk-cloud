@@ -1,5 +1,6 @@
 import { all, one, run, db } from './db.js';
 import { isoDate } from './format.js';
+import { search } from './search.js';
 
 export function kpis() {
   const open = one("SELECT count(*) AS n FROM tickets WHERE status IN ('مفتوح','قيد الرد')").n;
@@ -28,20 +29,21 @@ export function dailySeries(days = 14) {
   return out;
 }
 
-export function tickets({ status = '', category = '', priority = '', q = '', agent = '', limit = 60 } = {}) {
+export function tickets({ status = '', category = '', priority = '', q = '', agent = '', limit = 60 } = {}, lang = 'ar') {
   const where = [];
   const args = [];
   if (status) { where.push('t.status = ?'); args.push(status); }
   if (category) { where.push('t.category = ?'); args.push(category); }
   if (priority) { where.push('t.priority = ?'); args.push(priority); }
   if (agent) { where.push('t.agent_id = ?'); args.push(agent); }
-  if (q) { where.push('(t.subject LIKE ? OR t.ref LIKE ? OR c.name LIKE ?)'); args.push(`%${q}%`, `%${q}%`, `%${q}%`); }
   const sql = `SELECT t.*, c.name AS customer, c.photo AS customer_photo, c.company, c.tier,
       a.name AS agent_name, a.photo AS agent_photo
     FROM tickets t JOIN customers c ON c.id = t.customer_id LEFT JOIN agents a ON a.id = t.agent_id
     ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
-    ORDER BY CASE t.status WHEN 'عاجل' THEN 0 ELSE 1 END, t.created_at DESC LIMIT ?`;
-  return all(sql, ...args, limit);
+    ORDER BY CASE t.priority WHEN 'عاجل' THEN 0 WHEN 'مرتفع' THEN 1 WHEN 'عادي' THEN 2 ELSE 3 END, t.created_at DESC`;
+  const rows = all(sql, ...args);
+  const matched = search(rows, q, lang, (t) => [t.ref, t.subject, t.customer, t.company, t.agent_name, t.channel, t.category, t.priority, t.status, t.created_at]);
+  return { rows: matched, total: matched.length };
 }
 
 export function ticketStats() {
@@ -81,13 +83,14 @@ export function slaRows() {
   return all('SELECT * FROM sla ORDER BY first_response_min');
 }
 
-export function articles({ q = '', category = '', status = '', limit = 40 } = {}) {
+export function articles({ q = '', category = '', status = '', limit = 40 } = {}, lang = 'ar') {
   const where = [];
   const args = [];
-  if (q) { where.push('(title LIKE ? OR ref LIKE ?)'); args.push(`%${q}%`, `%${q}%`); }
   if (category) { where.push('category = ?'); args.push(category); }
   if (status) { where.push('status = ?'); args.push(status); }
-  return all(`SELECT * FROM articles ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY views DESC LIMIT ?`, ...args, limit);
+  const rows = all(`SELECT * FROM articles ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY views DESC`, ...args);
+  const matched = search(rows, q, lang, (a) => [a.ref, a.title, a.category, a.status, a.updated_at, a.views]);
+  return { rows: matched, total: matched.length };
 }
 export function articleStats() {
   return {
