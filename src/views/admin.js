@@ -1,6 +1,6 @@
 import { adminShell, esc, icon, kpi, td, confirmForm, statusChip, pager } from './layout.js';
 import { pageOf } from '../pager.js';
-import { num, num1, date, dayMonth, weekday, monthLabel, pct } from '../format.js';
+import { num, num1, date, dayMonth, weekday, monthLabel, pct, arCount } from '../format.js';
 import { dv } from '../i18n.js';
 
 function volumeChart(lang, t, series, height = 240) {
@@ -420,7 +420,7 @@ export function adminPage({ t, lang, user, accounts, settings, flash, error, pat
       </form>
     </div>
     <div class="card">
-      <div class="card-head"><h3>${esc(t('admin.accounts'))}</h3><span class="muted">${num(lang, accounts.length)} ${esc(t('admin.accounts_hint'))}</span></div>
+      <div class="card-head"><h3>${esc(t('admin.accounts'))}</h3><span class="muted">${lang === 'en' ? `${num(lang, accounts.length)} ${esc(t('admin.accounts_hint'))}` : esc(arCount(accounts.length, 'حساب', 'حسابان', 'حسابات', 'حساب'))}</span></div>
       <div class="table-wrap"><table class="data">
         <thead><tr><th>${esc(t('admin.tbl_name'))}</th><th>${esc(t('admin.tbl_email'))}</th><th>${esc(t('admin.tbl_role'))}</th></tr></thead>
         <tbody>${accounts.map((a) => `<tr>
